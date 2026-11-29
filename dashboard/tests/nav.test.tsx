@@ -7,13 +7,26 @@ const path = vi.hoisted(() => ({ value: "/overview" }));
 vi.mock("next/navigation", () => ({ usePathname: () => path.value }));
 
 describe("sidebar navigation", () => {
-  it("groups the menus under Market, Analysis and Operations", () => {
+  it("shows the customer menus and keeps the operations menus behind an Admin toggle", () => {
     path.value = "/overview";
     render(<Nav />);
     const nav = screen.getByRole("navigation", { name: "Main" });
-    for (const g of ["Market", "Analysis", "Operations"]) expect(within(nav).getByText(g)).toBeInTheDocument();
-    for (const l of ["Overview", "Sectors", "Stocks", "Signals", "Algorithms", "Agent console", "Fleet", "Pipeline", "Sources"])
-      expect(within(nav).getByRole("link", { name: l })).toBeInTheDocument();
+    expect(within(nav).getByText("Market")).toBeInTheDocument();
+    for (const l of ["Today", "Overview", "Sectors", "Stocks", "Signals"]) expect(within(nav).getByRole("link", { name: l })).toBeInTheDocument();
+    for (const l of ["Algorithms", "Agent console", "Fleet", "Pipeline", "Sources"]) expect(within(nav).queryByRole("link", { name: l })).toBeNull();
+    const admin = within(nav).getByRole("button", { name: "Admin" });
+    expect(admin).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(admin);
+    expect(admin).toHaveAttribute("aria-expanded", "true");
+    expect(within(nav).getByRole("link", { name: "Agent console" })).toHaveAttribute("href", "/console");
+    for (const l of ["Algorithms", "Fleet", "Pipeline", "Sources"]) expect(within(nav).getByRole("link", { name: l })).toBeInTheDocument();
+  });
+
+  it("opens the Admin group by itself on an admin page", () => {
+    path.value = "/fleet";
+    render(<Nav />);
+    expect(screen.getByRole("button", { name: "Admin" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("link", { name: "Fleet" })).toHaveAttribute("aria-current", "page");
   });
 
   it("opens the Overview submenu with Market board and Full analysis, and marks the current one", () => {

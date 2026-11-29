@@ -1,2 +1,3 @@
-import { ConsoleView } from "../components/ConsoleView";
-export default function Page() { return <ConsoleView />; }
+import { redirect } from "next/navigation";
+
+export default function Page() { redirect("/today"); }

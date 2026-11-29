@@ -384,3 +384,5 @@ html, body { height:100%; }
 .td-list small { display:block; color:var(--mut); font-size:11px; } .td-list b { font-family:var(--mono); font-variant-numeric:tabular-nums; }
 .td-links { display:flex; gap:16px; margin:0; }
 @media (min-width:1101px) and (min-height:720px) { .shell > main:has(.td-page) { overflow:hidden; display:flex; flex-direction:column; padding:12px 16px; } .td-page { flex:1; min-height:0; margin:0; } }
+.side-admin { width:calc(100% - 16px); text-align:left; background:none; border:0; cursor:pointer; font:inherit; font-size:11.5px; color:var(--dim); letter-spacing:.04em; }
+.side-admin::after { content:" ▾"; } .side-admin[aria-expanded="false"]::after { content:" ▸"; } .side-admin:hover { color:var(--fg); }
