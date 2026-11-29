@@ -88,3 +88,15 @@ describe("overview market cap and price scores", () => {
     expect(rows()).toHaveLength(2);                            // Alpha and Gamma are Large in the fixture
   });
 });
+
+describe("overview market board", () => {
+  it("shows a sector by market-cap heatmap and strongest and weakest lists that follow the filters", async () => {
+    installFetch({ "GET /stocks": MORE, "GET /sectors": SECTORS });
+    render(<OverviewView />);
+    const board = await screen.findByTestId("market-board");
+    expect(within(board).getByRole("img", { name: "Average price score by sector and market cap" })).toBeTruthy();
+    expect(within(board).getByRole("img", { name: "Strongest price scores" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Market cap"), { target: { value: "unclassified" } });
+    expect(within(screen.getByTestId("market-board")).getAllByText("Nothing to chart.").length).toBeGreaterThanOrEqual(2);
+  });
+});

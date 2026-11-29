@@ -1,0 +1,50 @@
+import type { StockItem } from "./types";
+
+// PLACEHOLDER thresholds on the 0-100 price score; not calibrated.
+export const STRONG_AT = 60;
+export const WEAK_AT = 40;
+export const CAP_COLS = ["Large", "Mid", "Small", "Unclassified"] as const;
+
+export type Cell = { avg: number; n: number };
+
+export function capLabel(s: StockItem): string {
+  return s.cap_class ?? "Unclassified";
+}
+
+/** sector -> cap class -> mean price score (long-term) of the companies that have one. */
+export function sectorCapMatrix(items: StockItem[]): Record<string, Record<string, Cell>> {
+  const sums: Record<string, Record<string, { t: number; n: number }>> = {};
+  for (const s of items) {
+    if (s.price_long_score === null || !s.sector) continue;
+    const row = (sums[s.sector] ??= {});
+    const c = (row[capLabel(s)] ??= { t: 0, n: 0 });
+    c.t += s.price_long_score;
+    c.n += 1;
+  }
+  const out: Record<string, Record<string, Cell>> = {};
+  for (const [sector, caps] of Object.entries(sums)) {
+    out[sector] = {};
+    for (const [cap, c] of Object.entries(caps)) out[sector][cap] = { avg: Math.round(c.t / c.n), n: c.n };
+  }
+  return out;
+}
+
+export function breadth(items: StockItem[]) {
+  const r = { strong: 0, neutral: 0, weak: 0, unscored: 0 };
+  for (const s of items) {
+    const v = s.price_long_score;
+    if (v === null) r.unscored += 1;
+    else if (v >= STRONG_AT) r.strong += 1;
+    else if (v <= WEAK_AT) r.weak += 1;
+    else r.neutral += 1;
+  }
+  return r;
+}
+
+export function strongestWeakest(items: StockItem[], n: number) {
+  const scored = items.filter((s) => s.price_long_score !== null);
+  const byScore = (a: StockItem, b: StockItem) =>
+    (b.price_long_score as number) - (a.price_long_score as number) || a.name.localeCompare(b.name);
+  const sorted = [...scored].sort(byScore);
+  return { strongest: sorted.slice(0, n), weakest: sorted.slice(-n).reverse() };
+}

@@ -11,6 +11,7 @@ import { Donut, Heatmap, Histogram } from "./charts2";
 import { Freshness } from "./Freshness";
 import { LiveFlow } from "./LiveFlow";
 import { SignalChip } from "./SignalChip";
+import { CAP_COLS, breadth, sectorCapMatrix, strongestWeakest } from "../lib/market";
 import { Empty, ErrorBox, Loading } from "./ui";
 
 type SortKey = "name" | "sector" | "long" | "short" | "signal";
@@ -120,6 +121,9 @@ export function OverviewView() {
 
       {rows.length === 0 ? <Empty>No stocks match these filters.</Empty> : (
         <>
+          <MarketBoard rows={rows} />
+          <h2>Full analysis</h2>
+          <p className="note">These charts use the long-term and short-term scores from full analysis runs, so they fill in as companies are analysed.</p>
           <div className="grid2">
             <div className="panel"><h2>Rating distribution</h2><RatingBar counts={counts} /></div>
             <div className="panel"><h2>Sector average long-term score</h2>
@@ -161,5 +165,37 @@ export function OverviewView() {
         </>
       )}
     </section>
+  );
+}
+
+function MarketBoard({ rows }: { rows: StockItem[] }) {
+  const matrix = sectorCapMatrix(rows);
+  const sectors = Object.keys(matrix).sort();
+  const b = breadth(rows);
+  const { strongest, weakest } = strongestWeakest(rows, 8);
+  const bar = (list: StockItem[], color: string) =>
+    list.map((s) => ({ label: s.name, value: s.price_long_score, color }));
+  return (
+    <div data-testid="market-board">
+      <h2>Market at a glance</h2>
+      <p className="note">Price strength (0-100) is built from price history only: trend, momentum, risk, breakout and volume. Strong is 60 or more and weak is 40 or less (placeholder thresholds).</p>
+      <div className="grid2">
+        <div className="panel"><h2>Sector strength by market cap</h2>
+          <Heatmap title="Average price score by sector and market cap" rows={sectors} cols={[...CAP_COLS]}
+            cell={(r, c) => {
+              const v = matrix[r]?.[c]?.avg ?? 0;
+              return { value: v, color: v >= 60 ? "#34c48c" : v <= 40 ? "#ea5f55" : "#e3aa3d" };
+            }} />
+          <p className="note">Each cell is the average price score of the companies in that sector and market-cap class.</p></div>
+        <div className="panel"><h2>Breadth</h2>
+          <Donut title="Companies by price strength" centre={`${rows.length - b.unscored}`} slices={[
+            { label: "strong", value: b.strong, color: "#34c48c" }, { label: "neutral", value: b.neutral, color: "#e3aa3d" },
+            { label: "weak", value: b.weak, color: "#ea5f55" }, { label: "not scored yet", value: b.unscored, color: "#46596a" }]} /></div>
+        <div className="panel"><h2>Strongest price scores</h2>
+          <ScoreBars title="Strongest price scores" rows={bar(strongest, "#34c48c")} /></div>
+        <div className="panel"><h2>Weakest price scores</h2>
+          <ScoreBars title="Weakest price scores" rows={bar(weakest, "#ea5f55")} /></div>
+      </div>
+    </div>
   );
 }
