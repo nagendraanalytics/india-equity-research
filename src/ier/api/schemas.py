@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -240,6 +240,21 @@ class StockItem(BaseModel):
     stale: bool
     rating: str | None
     label: str = SIGNAL_LABEL
+
+
+class WatchlistItemOut(StockItem):
+    added_at: datetime
+    previous_rating: str | None = None
+    change: Literal["improved", "worsened", "unchanged"] = "unchanged"
+
+
+class WatchlistOut(BaseModel):
+    items: list[WatchlistItemOut]
+
+
+class WatchingOut(BaseModel):
+    isin: str
+    watching: bool
 
 
 class StockDetail(StockItem):

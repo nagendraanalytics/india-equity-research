@@ -52,7 +52,7 @@ from ier.algos.store import latest_composite, latest_composites, latest_results,
 from ier.api import schemas as S
 from ier.tools.exchange_filings import load_config as load_filings_config
 from ier.db.models import (Agent, AgentEvent, AlgoScore, Chunk, EvidenceLink, Fact, Instrument, Job, RunLog,
-                           Scorecard, SeriesPoint, Signal, Source)
+                           Scorecard, SeriesPoint, Signal, Source, WatchlistItem)
 from ier.runtime.events import AgentNode, tree
 from ier.runtime.queue import QUEUED, tier_names, tier_number
 from ier.runtime.triggers import MANUAL, on_manual
@@ -160,7 +160,7 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
 
     app = FastAPI(title="India equity research API (read-only, local use only)")
     app.state.session_factory = session_factory
-    app.add_middleware(CORSMiddleware, allow_origins=[DASHBOARD_ORIGIN], allow_methods=["GET", "POST"],
+    app.add_middleware(CORSMiddleware, allow_origins=[DASHBOARD_ORIGIN], allow_methods=["GET", "POST", "PUT", "DELETE"],
                        allow_headers=["Last-Event-ID", "Content-Type"])
 
     def db():
@@ -561,6 +561,45 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
         return {"cap": cap, "series": sid, "points": [{"day": d, "value": v} for d, v in rows],
                 "note": "Research view: equal-weighted average of the loaded companies' daily price moves, "
                         "starting at 100. Not a published index."}
+
+    STANCE_ORDER = {"avoid": 0, "reduce": 1, "hold": 2, "accumulate": 3}
+
+    @app.get("/watchlist", response_model=S.WatchlistOut)
+    def watchlist(s: Session = Depends(db)):
+        q, _ = stock_rows(s)
+        rows = s.execute(q.add_columns(WatchlistItem.added_at)
+                         .join(WatchlistItem, WatchlistItem.instrument_id == Instrument.id)
+                         .order_by(WatchlistItem.added_at.desc(), Instrument.name)).all()
+        items = []
+        for r in rows:
+            ratings = s.scalars(select(Signal.rating).where(Signal.instrument_id == r[0].id)
+                                .order_by(Signal.run_date.desc(), Signal.id.desc())).all()
+            now = ratings[0] if ratings else None
+            prev = next((x for x in ratings[1:] if x != now), None)
+            change = "unchanged"
+            if now in STANCE_ORDER and prev in STANCE_ORDER:
+                change = "improved" if STANCE_ORDER[now] > STANCE_ORDER[prev] else "worsened"
+            items.append({**stock_item(r), "added_at": r.added_at,
+                          "previous_rating": prev, "change": change})
+        return {"items": items}
+
+    @app.put("/watchlist/{isin}", response_model=S.WatchingOut)
+    def watchlist_add(isin: str, s: Session = Depends(db)):
+        inst = s.scalar(select(Instrument).where(Instrument.isin == isin))
+        if inst is None:
+            raise HTTPException(404, f"unknown ISIN {isin!r}")
+        if s.scalar(select(WatchlistItem.id).where(WatchlistItem.instrument_id == inst.id)) is None:
+            s.add(WatchlistItem(instrument_id=inst.id))
+            s.commit()
+        return {"isin": isin, "watching": True}
+
+    @app.delete("/watchlist/{isin}", response_model=S.WatchingOut)
+    def watchlist_remove(isin: str, s: Session = Depends(db)):
+        inst_id = s.scalar(select(Instrument.id).where(Instrument.isin == isin))
+        if inst_id is not None:
+            s.query(WatchlistItem).filter(WatchlistItem.instrument_id == inst_id).delete()
+            s.commit()
+        return {"isin": isin, "watching": False}
 
     @app.get("/stocks/{isin}", response_model=S.StockDetail)
     def stock(isin: str, s: Session = Depends(db)):

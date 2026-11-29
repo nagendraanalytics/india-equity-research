@@ -259,6 +259,14 @@ class Signal(Base):
     reasons: Mapped[Any] = mapped_column(JSON, nullable=True)  # plain-language list[str]
 
 
+class WatchlistItem(Base):
+    """A stock the person follows. One row per instrument (single-user product for now)."""
+    __tablename__ = "watchlist"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    instrument_id: Mapped[int] = mapped_column(ForeignKey("instruments.id"), unique=True)
+    added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class SourceState(Base):
     """Latest connection status of one data source (config/sources.yaml). One row per source id."""
     __tablename__ = "source_state"
