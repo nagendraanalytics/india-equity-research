@@ -244,6 +244,7 @@ def _parser() -> argparse.ArgumentParser:
                           "(only when the CSV holds the full Large and Mid lists)")
     us = sub.add_parser("universe-stats", help="set real listing dates and average daily traded value (decides universe membership)")
     us.add_argument("--listing-file", default=None, help="NSE EQUITY_L.csv (ISIN NUMBER, DATE OF LISTING)")
+    us.add_argument("--fetch-listing", action="store_true", help="download EQUITY_L.csv from NSE's archive host first")
     us.add_argument("--local-dir", default=None, help="folder holding <ISIN>/prices__nse__*.csv (default: config local_dir)")
     us.add_argument("--sessions", type=int, default=20, help="trading sessions averaged (default 20)")
     sd = sub.add_parser("seed", help="create the agent tree for one macro sector")
@@ -309,10 +310,17 @@ def main(argv: list[str] | None = None, *, session_factory: Callable[[], Session
         local_dir = args.local_dir or exchange_filings.load_config().get("local_dir")
         if not local_dir:
             sys.exit("error: pass --local-dir or set local_dir in src/ier/tools/config/exchange_filings.yaml")
+        listing = args.listing_file
+        if args.fetch_listing:
+            import tempfile
+            try:
+                listing = str(stats.fetch_listing_file(Path(tempfile.mkdtemp()) / "EQUITY_L.csv"))
+            except ValueError as exc:
+                sys.exit(f"error: {exc}")
         with factory() as s:
-            if args.listing_file:
+            if listing:
                 try:
-                    res = stats.load_listing_dates(Path(args.listing_file), s)
+                    res = stats.load_listing_dates(Path(listing), s)
                 except (OSError, ValueError) as exc:
                     sys.exit(f"error: {exc}")
                 print(f"listing date set on {res.updated} instruments ({res.unknown} ISINs not in the database)")

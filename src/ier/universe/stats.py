@@ -9,6 +9,7 @@ company's stored ``prices__nse__*.csv``; a company without a price file or volum
 from __future__ import annotations
 
 import csv
+import httpx
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -72,3 +73,26 @@ def compute_avg_daily_value(session: Session, local_dir: str, sessions: int = 20
         count += 1
     session.flush()
     return count
+
+
+LISTING_URL = "https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv"
+
+
+def fetch_listing_file(dest: Path, *, client: httpx.Client | None = None) -> Path:
+    """Download NSE's EQUITY_L.csv (archive host only, no redirects). ValueError if refused."""
+    own = client is None
+    client = client or httpx.Client(headers={"User-Agent": "india-equity-research/1.0 (personal research; read-only)"},
+                                    timeout=30, follow_redirects=False)
+    try:
+        resp = client.get(LISTING_URL)
+    except httpx.HTTPError as exc:
+        raise ValueError(f"EQUITY_L.csv request failed: {exc}") from exc
+    finally:
+        if own:
+            client.close()
+    if resp.status_code != 200:
+        raise ValueError(f"EQUITY_L.csv: HTTP {resp.status_code}")
+    if resp.text.lstrip().lower().startswith(("<!doctype", "<html")):
+        raise ValueError("EQUITY_L.csv: got a web page instead of the list")
+    Path(dest).write_text(resp.text, encoding="utf-8")
+    return Path(dest)

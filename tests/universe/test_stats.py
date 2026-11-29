@@ -60,3 +60,27 @@ def test_avg_daily_value_skips_missing_file_and_missing_volume(session, tmp_path
     assert stats.compute_avg_daily_value(session, str(tmp_path)) == 0
     assert _inst(session, INFY).avg_daily_value is None
     assert _inst(session, TCS).avg_daily_value is None
+
+
+def test_fetch_listing_file_downloads_from_archive_host(tmp_path):
+    import httpx
+    seen = []
+
+    def handler(req):
+        seen.append(str(req.url))
+        return httpx.Response(200, text=EQUITY_L)
+
+    dest = tmp_path / "EQUITY_L.csv"
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    stats.fetch_listing_file(dest, client=client)
+    assert seen == ["https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv"]
+    assert "INE467B01029" in dest.read_text()
+
+
+def test_fetch_listing_file_rejects_web_page_and_errors(tmp_path):
+    import httpx, pytest
+    for resp in (httpx.Response(403), httpx.Response(200, text="<html>blocked</html>")):
+        client = httpx.Client(transport=httpx.MockTransport(lambda r, resp=resp: resp))
+        with pytest.raises(ValueError):
+            stats.fetch_listing_file(tmp_path / "x.csv", client=client)
+    assert not (tmp_path / "x.csv").exists()

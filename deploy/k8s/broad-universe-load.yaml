@@ -1,0 +1,56 @@
+# One-off: adds every IT, Healthcare (Pharma) and FMCG company in Nifty 500 + Microcap 250 (so Mid and
+# Small caps too), then makes them eligible: classification -> market-cap class -> daily prices ->
+# listing dates + average daily value -> seed agents. It does NOT queue analysis runs (that spends LLM
+# quota); run `plan` per sector afterwards. Needs only nsearchives.nseindia.com, which the server reaches.
+# Argo CD creates it once; a finished Job is never recreated. To run it again, change the name suffix
+# (broad-universe-load-2) and push. Every step is safe to repeat. If NSE has renamed a list file the Job
+# fails at step 1 with nothing written; see `kubectl logs -n ier job/broad-universe-load-1`.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: broad-universe-load-1
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 7200
+  ttlSecondsAfterFinished: 604800
+  template:
+    spec:
+      restartPolicy: Never
+      imagePullSecrets:
+        - name: ghcr-pull
+      securityContext:
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+      containers:
+        - name: broad-universe-load
+          image: ghcr.io/nagendraanalytics/ier-api
+          command:
+            - sh
+            - -c
+            - |
+              set -eu
+              python -m ier.tools.index_lists --broad --out /tmp/classification_broad.csv
+              python -m ier.runtime load-classification /tmp/classification_broad.csv
+              python -m ier.runtime load-cap-class /app/config/cap_class_amfi_2026H1.csv --default-small
+              python -m ier.runtime nse-prices
+              python -m ier.runtime universe-stats --fetch-listing
+              for s in "Information Technology" "Healthcare" "Fast Moving Consumer Goods"; do
+                python -m ier.runtime seed "$s"
+              done
+          env:
+            - name: HOME
+              value: /tmp
+          envFrom:
+            - secretRef:
+                name: ier-secrets
+          resources:
+            requests: {memory: 256Mi, cpu: 100m}
+            limits: {memory: 512Mi}
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: ier-data
