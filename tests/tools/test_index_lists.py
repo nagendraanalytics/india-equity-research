@@ -108,3 +108,56 @@ def test_main_blocked_exits_nonzero_and_writes_nothing(tmp_path, capsys):
                    client=_client(lambda r: httpx.Response(403)))
     assert code == 2 and not out.exists()
     assert "blocked" in capsys.readouterr().out.lower()
+
+
+BROAD = (
+    "Company Name,Industry,Symbol,Series,ISIN Code\n"
+    "Coforge Ltd.,Information Technology,COFORGE,EQ,INE591G01025\n"
+    "Cipla Ltd.,Healthcare,CIPLA,EQ,INE059A01026\n"
+    "Dabur India Ltd.,Fast Moving Consumer Goods,DABUR,EQ,INE016A01026\n"
+    "HDFC Bank Ltd.,Financial Services,HDFCBANK,EQ,INE040A01034\n"
+)
+
+
+def test_parse_keeps_industry_column():
+    assert [r["industry"] for r in il.parse_list(BROAD)][:2] == ["Information Technology", "Healthcare"]
+
+
+def test_filter_sectors_keeps_only_our_three_and_sets_macro():
+    kept = il.filter_sectors(il.parse_list(BROAD))
+    assert [r["nse_code"] for r in kept] == ["COFORGE", "CIPLA", "DABUR"]
+    assert [r["macro"] for r in kept] == ["Information Technology", "Healthcare", "Fast Moving Consumer Goods"]
+
+
+def test_filter_sectors_ignores_case_and_spacing():
+    rows = [{"isin": "INE059A01026", "nse_code": "CIPLA", "name": "Cipla", "industry": "  HEALTHCARE "}]
+    assert il.filter_sectors(rows)[0]["macro"] == "Healthcare"
+
+
+def test_broad_from_file_writes_only_three_sectors(tmp_path, capsys):
+    src = tmp_path / "n500.csv"
+    src.write_text(BROAD, encoding="utf-8")
+    out = tmp_path / "out.csv"
+    assert il.main(["--from-file", f"nifty500={src}", "--out", str(out)]) == 0
+    with open(out, newline="", encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    assert sorted(r["macro_sector"] for r in rows) == ["Fast Moving Consumer Goods", "Healthcare", "Information Technology"]
+    assert "3 companies" in capsys.readouterr().out
+
+
+def test_broad_flag_fetches_both_broad_lists_from_archive_host():
+    seen = []
+
+    def handler(req):
+        seen.append(req.url.path)
+        return httpx.Response(200, text=BROAD)
+
+    import tempfile, pathlib
+    out = pathlib.Path(tempfile.mkdtemp()) / "o.csv"
+    assert il.main(["--broad", "--out", str(out)], client=_client(handler)) == 0
+    assert seen == ["/content/indices/ind_nifty500list.csv", "/content/indices/ind_niftymicrocap250_list.csv"]
+    assert len(list(csv.DictReader(open(out, newline="", encoding="utf-8")))) == 3  # duplicates across lists collapse
+
+
+def test_sector_names_stay_in_sync_with_index_mapping():
+    assert set(il.SECTOR_BY_INDUSTRY.values()) == {m for _, m in il.INDEXES.values()}

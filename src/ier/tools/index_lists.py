@@ -33,6 +33,17 @@ INDEXES = {
     "pharma": ("ind_niftypharmalist.csv", "Healthcare"),
     "fmcg": ("ind_niftyfmcglist.csv", "Fast Moving Consumer Goods"),
 }
+# Broad lists carry an Industry column; we keep only the rows whose industry is one of our three
+# sectors. This is how Mid and Small caps get in: the sector indexes are almost all large caps.
+BROAD = {
+    "nifty500": "ind_nifty500list.csv",
+    "microcap250": "ind_niftymicrocap250_list.csv",
+}
+SECTOR_BY_INDUSTRY = {
+    "information technology": "Information Technology",
+    "healthcare": "Healthcare",
+    "fast moving consumer goods": "Fast Moving Consumer Goods",
+}
 OUT_COLUMNS = ("isin", "nse_code", "bse_code", "name", "exchange",
                "macro_sector", "sector", "industry", "basic_industry")
 ISIN_RE = re.compile(r"^IN[A-Z0-9]{10}$")
@@ -61,21 +72,33 @@ def parse_list(text: str) -> list[dict]:
         raise IndexListError(f"index list has no ISIN column; found {names}")
     sym_c = _col(names, "symbol")
     name_c = _col(names, "company name", "name")
+    ind_c = _col(names, "industry")
     rows = []
     for raw in reader:
         isin = (raw.get(isin_c) or "").strip().upper()
         if not ISIN_RE.match(isin):
             continue
         rows.append({"isin": isin,
+                     "industry": (raw.get(ind_c) or "").strip() if ind_c else "",
                      "nse_code": (raw.get(sym_c) or "").strip() if sym_c else "",
                      "name": (raw.get(name_c) or "").strip() if name_c else isin})
     return rows
 
 
+def filter_sectors(rows: list[dict]) -> list[dict]:
+    """Keep rows whose NSE industry is one of our three sectors; add ``macro`` (our sector name)."""
+    kept = []
+    for r in rows:
+        macro = SECTOR_BY_INDUSTRY.get(" ".join(r.get("industry", "").lower().split()))
+        if macro:
+            kept.append({**r, "macro": macro})
+    return kept
+
+
 def fetch_list(index: str, *, client: httpx.Client | None = None) -> list[dict]:
-    if index not in INDEXES:
-        raise IndexListError(f"unknown index {index!r}; expected one of {sorted(INDEXES)}")
-    url = BASE + INDEXES[index][0]
+    if index not in INDEXES and index not in BROAD:
+        raise IndexListError(f"unknown index {index!r}; expected one of {sorted(INDEXES) + sorted(BROAD)}")
+    url = BASE + (INDEXES[index][0] if index in INDEXES else BROAD[index])
     own = client is None
     client = client or httpx.Client(headers={"User-Agent": USER_AGENT}, timeout=30,
                                     follow_redirects=False)
@@ -103,8 +126,11 @@ def write_classification(lists: dict[str, list[dict]], out: Path) -> int:
         w = csv.DictWriter(fh, fieldnames=OUT_COLUMNS)
         w.writeheader()
         for key, rows in lists.items():
-            macro = INDEXES[key][1]
             for r in rows:
+                if key in BROAD:
+                    macro = r["macro"]
+                else:
+                    macro = INDEXES[key][1]
                 if r["isin"] in seen:
                     continue
                 seen.add(r["isin"])
@@ -117,8 +143,10 @@ def write_classification(lists: dict[str, list[dict]], out: Path) -> int:
 def main(argv: list[str] | None = None, *, client: httpx.Client | None = None) -> int:
     p = argparse.ArgumentParser(prog="ier.tools.index_lists", description=__doc__.splitlines()[0])
     p.add_argument("--index", default=",".join(INDEXES), help="comma list of: " + ", ".join(INDEXES))
+    p.add_argument("--broad", action="store_true",
+                   help="fetch Nifty 500 + Microcap 250 and keep our three sectors by NSE industry")
     p.add_argument("--from-file", action="append", default=[], metavar="INDEX=PATH",
-                   help="read a list you downloaded by hand instead of fetching it")
+                   help="read a list you downloaded by hand (INDEX is " + ", ".join(list(INDEXES) + list(BROAD)) + ")")
     p.add_argument("--out", type=Path, required=True)
     args = p.parse_args(argv)
 
@@ -126,12 +154,17 @@ def main(argv: list[str] | None = None, *, client: httpx.Client | None = None) -
     try:
         for spec in args.from_file:
             key, _, path = spec.partition("=")
-            if key not in INDEXES or not path:
-                raise IndexListError(f"--from-file wants INDEX=PATH with INDEX in {sorted(INDEXES)}")
+            if (key not in INDEXES and key not in BROAD) or not path:
+                raise IndexListError("--from-file wants INDEX=PATH with INDEX in "
+                                     f"{sorted(INDEXES) + sorted(BROAD)}")
             lists[key] = parse_list(Path(path).read_text(encoding="utf-8-sig"))
         if not args.from_file:
-            for key in [k.strip() for k in args.index.split(",") if k.strip()]:
+            keys = list(BROAD) if args.broad else [k.strip() for k in args.index.split(",") if k.strip()]
+            for key in keys:
                 lists[key] = fetch_list(key, client=client)
+        for key in lists:
+            if key in BROAD:
+                lists[key] = filter_sectors(lists[key])
     except IndexListBlocked as exc:
         print(f"blocked: {exc}. Download the lists by hand and use --from-file.")
         return 2
