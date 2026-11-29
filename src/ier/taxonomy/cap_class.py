@@ -1,8 +1,8 @@
 """Load Large / Mid / Small market-cap classes into ``instruments.cap_class``.
 
 Reads a CSV keyed by ISIN. Two header styles are accepted: ``isin,cap_class`` or the
-AMFI half-yearly list saved as CSV (``ISIN`` and ``Categorization`` columns, values
-like ``Large Cap``). Unknown ISINs are reported, never created. A blank class never
+AMFI half-yearly list saved as CSV (``ISIN`` and ``Categorization as per SEBI Circular...``
+columns, values like ``Large Cap``; title rows above the header are skipped). Unknown ISINs are reported, never created. A blank class never
 clears an existing one. The file is validated in full before anything is written.
 """
 
@@ -15,10 +15,11 @@ from sqlalchemy.orm import Session
 
 from ier.db.models import Instrument
 
-ISIN_HEADERS = ("isin",)
-CLASS_HEADERS = ("cap_class", "categorization", "category", "cap")
+CLASS_NAMES = ("cap_class", "category", "cap")
+CLASS_PREFIXES = ("categorization", "categorisation")  # AMFI: "Categorization as per SEBI Circular ..."
 LABELS = {"large": "Large", "large cap": "Large", "mid": "Mid", "mid cap": "Mid",
           "small": "Small", "small cap": "Small"}
+HEADER_SEARCH_ROWS = 15  # AMFI's sheet can carry title rows above the header
 
 
 @dataclass
@@ -27,27 +28,33 @@ class CapLoad:
     unknown_isins: list[str] = field(default_factory=list)
 
 
-def _header(fieldnames: list[str] | None, wanted: tuple[str, ...]) -> str | None:
-    for name in fieldnames or []:
-        if name.strip().lower() in wanted:
-            return name
+def _is_class_header(cell: str) -> bool:
+    name = cell.strip().lower()
+    return name in CLASS_NAMES or name.startswith(CLASS_PREFIXES)
+
+
+def _find_header(rows: list[list[str]]) -> tuple[int, int, int] | None:
+    for idx, row in enumerate(rows[:HEADER_SEARCH_ROWS]):
+        isin_col = next((i for i, c in enumerate(row) if c.strip().lower() == "isin"), None)
+        class_col = next((i for i, c in enumerate(row) if _is_class_header(c)), None)
+        if isin_col is not None and class_col is not None:
+            return idx, isin_col, class_col
     return None
 
 
 def load_cap_class(path: Path, session: Session) -> CapLoad:
     with open(path, newline="", encoding="utf-8-sig") as fh:
-        reader = csv.DictReader(fh)
-        isin_col = _header(reader.fieldnames, ISIN_HEADERS)
-        class_col = _header(reader.fieldnames, CLASS_HEADERS)
-        if isin_col is None or class_col is None:
-            raise ValueError("cap CSV needs an isin column and a cap_class (or Categorization) "
-                             f"column; found {list(reader.fieldnames or [])}")
-        rows = list(reader)
+        rows = list(csv.reader(fh))
+    found = _find_header(rows)
+    if found is None:
+        raise ValueError("cap CSV needs an isin column and a cap_class (or Categorization) column "
+                         "within its first rows")
+    header_idx, isin_col, class_col = found
 
     wanted: dict[str, str] = {}
-    for lineno, raw in enumerate(rows, start=2):
-        isin = (raw.get(isin_col) or "").strip()
-        label = (raw.get(class_col) or "").strip()
+    for lineno, row in enumerate(rows[header_idx + 1:], start=header_idx + 2):
+        isin = row[isin_col].strip() if len(row) > isin_col else ""
+        label = row[class_col].strip() if len(row) > class_col else ""
         if not isin or not label:
             continue
         cls = LABELS.get(label.lower())

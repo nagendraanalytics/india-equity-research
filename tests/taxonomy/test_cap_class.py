@@ -64,3 +64,31 @@ def test_reload_changes_class_and_blank_never_clears(session, tmp_path):
     assert _cap(session, TCS) == "Mid"
     load_cap_class(_csv(tmp_path, f"isin,cap_class\n{TCS},\n"), session)
     assert _cap(session, TCS) == "Mid"
+
+
+AMFI_HEADER = ("Sr. No.,Company name,ISIN,BSE Symbol,BSE 6 month Avg Total Market Cap in (Rs. Crs.),NSE Symbol,"
+               "NSE 6 month Avg Total Market Cap (Rs. Crs.),MSEI Symbol,MSEI 6 month Avg Total Market Cap in (Rs Crs.),"
+               "Average of All Exchanges (Rs. Cr.),Categorization as per SEBI Circular dated Oct 6, 2017")
+
+
+def test_real_amfi_header_with_title_rows_above(session, tmp_path):
+    load_classification(SAMPLE, session)
+    text = ("Average Market Capitalization of listed companies,,,,,,,,,,\n"
+            "For the six months ended 30 June 2026,,,,,,,,,,\n"
+            + AMFI_HEADER + "\n"
+            f'1,Tata Consultancy Services Ltd,{TCS},TCS,"1,00,000.00",TCS,"1,00,000.00",,-,"1,00,000.00",Large Cap\n'
+            f'2,Infosys Ltd,{INFY},INFY,"50,000.00",INFY,"50,000.00",,-,"50,000.00",Mid Cap\n')
+    res = load_cap_class(_csv(tmp_path, text), session)
+    assert res.updated == 2
+    assert _cap(session, TCS) == "Large" and _cap(session, INFY) == "Mid"
+
+
+def test_error_line_numbers_count_title_rows(session, tmp_path):
+    text = f"Title row\n{AMFI_HEADER}\n1,X,{TCS},,,,,,,,Jumbo Cap\n"
+    with pytest.raises(ValueError, match="line 3"):
+        load_cap_class(_csv(tmp_path, text), session)
+
+
+def test_no_header_row_anywhere_rejected(session, tmp_path):
+    with pytest.raises(ValueError, match="isin"):
+        load_cap_class(_csv(tmp_path, "a,b\n1,2\n"), session)
