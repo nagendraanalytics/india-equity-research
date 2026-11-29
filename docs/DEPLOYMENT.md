@@ -85,3 +85,9 @@ image starts (the API runs `alembic upgrade head`); if it does not, run it by ha
 5. **Market cap:** save AMFI's half-yearly "Categorization of Stocks" list as CSV (ISIN and
    Categorization columns) and run `python -m ier.runtime load-cap-class amfi.csv`. It prints any ISIN
    it does not know. Companies missing from the list show "Unclassified" on the dashboard.
+
+**Automatic market-cap load.** `deploy/k8s/cap-class-load.yaml` is an Argo CD PostSync Job that loads
+`config/cap_class_amfi_2026H1.csv` (AMFI Jan-Jun 2026, the 100 Large and 150 Mid ISINs) and sets Small on every
+instrument still without a class. It runs after each sync and only writes `cap_class`. Check it with
+`kubectl get jobs -n ier` (it deletes itself on success; on failure `kubectl logs -n ier job/cap-class-load`).
+For the next half-yearly list, replace the CSV and the file name in the Job, then push.

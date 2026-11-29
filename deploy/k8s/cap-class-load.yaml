@@ -1,0 +1,37 @@
+# Loads the AMFI Large/Mid list (config/cap_class_amfi_2026H1.csv) into instruments.cap_class and marks
+# every other instrument Small. Runs as an Argo CD PostSync hook after each sync, so it needs no laptop.
+# Safe to repeat: it only writes the cap_class column, and Small is set only where no class exists.
+# When AMFI publishes the next half-yearly list, replace the CSV (and the file name below), then push.
+# To stop it running, remove this file from kustomization.yaml.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: cap-class-load
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 300
+  template:
+    spec:
+      restartPolicy: Never
+      imagePullSecrets:
+        - name: ghcr-pull
+      securityContext:
+        runAsUser: 65534
+        runAsGroup: 65534
+      containers:
+        - name: cap-class-load
+          image: ghcr.io/nagendraanalytics/ier-api
+          command: ["python", "-m", "ier.runtime", "load-cap-class",
+                    "/app/config/cap_class_amfi_2026H1.csv", "--default-small"]
+          env:
+            - name: HOME
+              value: /tmp
+          envFrom:
+            - secretRef:
+                name: ier-secrets
+          resources:
+            requests: {memory: 128Mi, cpu: 50m}
+            limits: {memory: 256Mi}
