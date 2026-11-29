@@ -73,3 +73,42 @@ describe("signals view", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/could not load.*database down/i);
   });
 });
+
+describe("signals layout", () => {
+  const many = (n: number) => ({ ...SIGNALS, count: n, items: Array.from({ length: n }, (_, i) => ({ ...SIGNALS.items[0], isin: `INE${i}`, name: `Company ${i}` })) });
+
+  it("pages the table so it fits one screen", async () => {
+    installFetch({ "GET /signals": many(15) });
+    const user = userEvent.setup();
+    render(<SignalsView />);
+    expect(await screen.findAllByTestId("signal-row")).toHaveLength(7);
+    expect(screen.getByTestId("sg-range")).toHaveTextContent("1–7 of 15");
+    expect(screen.getByRole("button", { name: "Previous page" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    expect(screen.getAllByTestId("signal-row")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
+  });
+
+  it("counts signals per rating and the count buttons filter like the Rating menu", async () => {
+    const { log } = installFetch({ "GET /signals": (url: URL) => {
+      const rating = url.searchParams.get("rating");
+      const items = SIGNALS.items.filter((i) => !rating || i.rating === rating);
+      return { ...SIGNALS, items, count: items.length };
+    } });
+    const user = userEvent.setup();
+    render(<SignalsView />);
+    await screen.findAllByTestId("signal-row");
+    expect(screen.getByTestId("sg-count-accumulate")).toHaveTextContent("1");
+    await user.click(within(screen.getByRole("group", { name: "Filter by signal" })).getByRole("button", { name: /hold/ }));
+    expect(await screen.findAllByTestId("signal-row")).toHaveLength(1);
+    expect(log.at(-1)).toBe("GET /signals?rating=hold");
+  });
+
+  it("explains the page in plain words", async () => {
+    installFetch({ "GET /signals": SIGNALS });
+    render(<SignalsView />);
+    await screen.findAllByTestId("signal-row");
+    expect(screen.getByTestId("board-help").textContent).toMatch(/accumulate/i);
+  });
+});
