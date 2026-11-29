@@ -19,6 +19,7 @@ export function OverviewView() {
   const stocks = useApi<StocksResponse>("/stocks");
   const sectors = useApi<SectorsResponse>("/sectors");
   const [sector, setSector] = useState("");
+  const [cap, setCap] = useState("");
   const [rating, setRating] = useState("");
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<SortKey>("signal");
@@ -29,6 +30,7 @@ export function OverviewView() {
     const needle = q.trim().toLowerCase();
     const keep = all.filter((s) =>
       (!sector || s.sector === sector) &&
+      (!cap || (cap === "unclassified" ? s.cap_class === null : s.cap_class === cap)) &&
       (!rating || (rating === "no rating" ? s.rating === null : s.rating === rating)) &&
       (!stance || signalOf(s).stance === stance) &&
       (!needle || `${s.name} ${s.nse_code ?? ""} ${s.bse_code ?? ""} ${s.isin}`.toLowerCase().includes(needle)));
@@ -41,7 +43,7 @@ export function OverviewView() {
       signal: bySignal,
     };
     return [...keep].sort(cmp[sort]);
-  }, [all, sector, rating, stance, q, sort]);
+  }, [all, sector, cap, rating, stance, q, sort]);
 
   if (stocks.state === "loading" || sectors.state === "loading") return <Loading what="overview" />;
   if (stocks.state === "error") return <ErrorBox message={stocks.message} />;
@@ -95,6 +97,7 @@ export function OverviewView() {
       <div className="tiles">
         <div className="tile"><b>{rows.length}</b><span>stocks shown</span></div>
         <div className="tile"><b>{scored.length}</b><span>with a score</span></div>
+        <div className="tile"><b>{rows.filter((s) => s.price_long_score !== null || s.price_short_score !== null).length}</b><span>with a price score</span></div>
         <div className="tile"><b>{counts["accumulate"] ?? 0}</b><span>accumulate</span></div>
         <div className="tile"><b>{(counts["reduce"] ?? 0) + (counts["avoid"] ?? 0)}</b><span>reduce or avoid</span></div>
         <div className="tile"><b>{lowConf}</b><span>low confidence</span></div>
@@ -104,6 +107,10 @@ export function OverviewView() {
         <label>Search <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="name, code or ISIN" /></label>
         <label>Sector <select value={sector} onChange={(e) => setSector(e.target.value)}>
           <option value="">All sectors</option>{sectorNames.map((n) => <option key={n} value={n}>{n}</option>)}
+        </select></label>
+        <label>Market cap <select value={cap} onChange={(e) => setCap(e.target.value)}>
+          <option value="">All</option><option value="Large">Large</option><option value="Mid">Mid</option>
+          <option value="Small">Small</option><option value="unclassified">Unclassified</option>
         </select></label>
         <label>Rating <select value={rating} onChange={(e) => setRating(e.target.value)}>
           <option value="">All ratings</option>
@@ -133,7 +140,7 @@ export function OverviewView() {
 
           <h2>All stocks</h2>
           <table>
-            <thead><tr>{th("name", "Stock")}{th("sector", "Sector")}{th("signal", "Signal")}{th("long", "Long-term")}{th("short", "Short-term")}<th>Confidence</th><th>Freshness</th></tr></thead>
+            <thead><tr>{th("name", "Stock")}{th("sector", "Sector")}{th("signal", "Signal")}{th("long", "Long-term")}{th("short", "Short-term")}<th>Price score (long)</th><th>Price score (short)</th><th>Market cap</th><th>Confidence</th><th>Freshness</th></tr></thead>
             <tbody>
               {rows.map((s) => (
                 <tr key={s.isin} data-testid="stock-row" className={`row-${signalOf(s).stance ?? "none"}`}>
@@ -142,6 +149,9 @@ export function OverviewView() {
                   <td><SignalChip s={s} /></td>
                   <td><ScoreCell v={s.long_term_score} /></td>
                   <td><ScoreCell v={s.short_term_score} /></td>
+                  <td><ScoreCell v={s.price_long_score} /></td>
+                  <td><ScoreCell v={s.price_short_score} /></td>
+                  <td>{s.cap_class ?? "Unclassified"}</td>
                   <td>{s.confidence ?? "—"}</td>
                   <td><Freshness as_of={s.as_of} age_days={s.age_days} stale={s.stale} /></td>
                 </tr>

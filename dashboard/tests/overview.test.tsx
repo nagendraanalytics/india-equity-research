@@ -72,3 +72,19 @@ describe("charts", () => {
     expect(screen.getByText("no history")).toBeTruthy();
   });
 });
+
+describe("overview market cap and price scores", () => {
+  it("filters by market cap and shows market cap and price scores per stock", async () => {
+    installFetch({ "GET /stocks": MORE, "GET /sectors": SECTORS });
+    render(<OverviewView />);
+    await screen.findByText("Highest long-term scores");
+    const rows = () => within(screen.getByRole("table")).getAllByRole("row").slice(1);
+    expect(rows()[0].textContent).toContain("Large");
+    expect(rows()[0].textContent).toContain("64.5");           // price long-term score
+    fireEvent.change(screen.getByLabelText("Market cap"), { target: { value: "unclassified" } });
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0].textContent).toContain("Beta Ltd");
+    fireEvent.change(screen.getByLabelText("Market cap"), { target: { value: "Large" } });
+    expect(rows()).toHaveLength(2);                            // Alpha and Gamma are Large in the fixture
+  });
+});
