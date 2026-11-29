@@ -20,7 +20,7 @@ export function WatchlistView() {
   if (res.state === "loading") return <Loading what="your watchlist" />;
   if (res.state === "error" && res.status === 401) {
     return (
-      <section className="wl-page sb">
+      <section className="wl-page sb fit">
         <div className="sb-card">
           <h3>Log in to see your watchlist</h3>
           <p className="sb-sub">Your watchlist is saved to your account.</p>
@@ -38,7 +38,7 @@ export function WatchlistView() {
     setTick((n) => n + 1);
   };
   return (
-    <section className="wl-page sb">
+    <section className="wl-page sb fit">
       <div className="sb-head">
         <div>
           <h1 className="sb-title">Watchlist</h1>

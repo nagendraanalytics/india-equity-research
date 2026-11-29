@@ -108,7 +108,7 @@ export function PipelineView({ pollMs = PIPELINE_POLL_MS }: { pollMs?: number })
   const pipelines = companyWorkers(tree);
 
   return (
-    <section>
+    <section className="fit pl-page">
       <h1>Agent pipeline</h1>
       <p className="note">How work flows from the master agent down to the workers that read filings, score and verify. Updates every {Math.round(pollMs / 1000)} s.
         {error ? <span className="error" role="alert"> Refresh failed: {error}</span> : null}</p>
@@ -134,7 +134,8 @@ export function PipelineView({ pollMs = PIPELINE_POLL_MS }: { pollMs?: number })
         <span>{tier ? `Showing the ${tierLabel(tier)} stage` : "Showing all stages"} · {laneIds.length} agents with activity</span>
       </div>
 
-      <div className="panel">
+      <div className="pl-body">
+      <div className="panel pl-timeline">
         <h2>Activity timeline</h2>
         {laneIds.length === 0 ? <p className="empty">No agent ran in this window. Widen the time window or drop a file to start a run.</p> : (
           <figure className="chart">
@@ -194,6 +195,7 @@ export function PipelineView({ pollMs = PIPELINE_POLL_MS }: { pollMs?: number })
             </ol>
           )}
         </aside>
+      </div>
       </div>
     </section>
   );

@@ -168,7 +168,7 @@ export function ConsoleView({ resyncMs = RESYNC_MS, retryMs = RETRY_MS }: { resy
   );
 
   return (
-    <section className="cx">
+    <section className="cx fit">
       <h1>Agent console</h1>
       <div className="cx-kpis" aria-label="Run summary">
         <div className="cx-kpi"><span className="k">Queue depth</span><b data-testid="queue-depth">{summary ? summary.queue_depth : "—"}</b></div>
@@ -183,6 +183,7 @@ export function ConsoleView({ resyncMs = RESYNC_MS, retryMs = RETRY_MS }: { resy
           : <>No data yet · stream: {live}</>}
         {focus ? <> · last run of selected node: {focus.last_run ?? "never"}</> : null}
       </p>
+      <div className="cx-body">
       {error ? <ErrorBox message={error} /> : null}
       {!root && !error ? <Loading what="agent tree" /> : null}
       {root && focus ? (
@@ -242,6 +243,7 @@ export function ConsoleView({ resyncMs = RESYNC_MS, retryMs = RETRY_MS }: { resy
           </ol>
         </aside>
       ) : null}
+      </div>
     </section>
   );
 }

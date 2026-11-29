@@ -13,7 +13,7 @@ const TERMS: Array<[string, string]> = [
 /** Static help for a first-time reader. No data, so no loading or error states. */
 export function LearnView() {
   return (
-    <section className="ln-page sb">
+    <section className="ln-page sb fit">
       <div className="sb-head">
         <div>
           <h1 className="sb-title">Learn</h1>

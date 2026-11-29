@@ -56,7 +56,7 @@ export function StockView({ isin }: { isin: string }) {
   const hasPrice = s.price_long_score !== null || s.price_short_score !== null;
   const riskCount = firstItems(s.risks, 100).length;
   return (
-    <section className="co-page">
+    <section className="co-page fit">
       <div className="co-head">
         <h1>{s.name} <small className="muted">{s.nse_code ?? s.isin}</small> <FollowButton isin={s.isin} /></h1>
         <p className="muted">{[s.sector, s.industry, s.cap_class && `${s.cap_class} cap`].filter(Boolean).join(" · ")}</p>

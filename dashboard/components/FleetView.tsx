@@ -101,7 +101,7 @@ export function FleetView({ pollMs = FLEET_POLL_MS }: { pollMs?: number }) {
   const shown = rows.slice(first, last);
 
   return (
-    <section>
+    <section className="fit fl-page">
       <h1>Agent fleet</h1>
       <p className="freshness" data-testid="fleet-fresh">
         {loadedAt ? `Updated ${loadedAt.toLocaleTimeString()} · refreshes every ${Math.round(pollMs / 1000)} s` : "Loading"}
@@ -117,7 +117,8 @@ export function FleetView({ pollMs = FLEET_POLL_MS }: { pollMs?: number }) {
         <div className="tile"><b>{summary ? summary.compute_tokens_today.toLocaleString() : "—"}</b><span>tokens today</span></div>
       </div>
 
-      <div className="grid3">
+      <div className="fl-body">
+      <div className="grid3 fl-charts">
         <div className="panel"><h2>Status mix</h2><Donut title="Agents by status" slices={byStatus} /></div>
         <div className="panel"><h2>Status by tier</h2><StackedBars title="Agents by tier and status" rows={byTier} colors={STATUS_COLORS} /></div>
         {metrics ? (<>
@@ -136,6 +137,7 @@ export function FleetView({ pollMs = FLEET_POLL_MS }: { pollMs?: number }) {
         <div className="panel"><h2>Highest cost today</h2><HBars title="Cost today, top 10 agents" rows={costly} color="#b4aaff" /></div>
       </div>
 
+      <div className="fl-map">
       <h2>Fleet map</h2>
       <div className="fleet-toolbar" role="search">
         <label>Search <input value={q} onChange={(e) => { setQ(e.target.value); setScroll(0); }} placeholder="agent or task" /></label>
@@ -184,6 +186,8 @@ export function FleetView({ pollMs = FLEET_POLL_MS }: { pollMs?: number }) {
             ))}</ul>
           )}
         </aside>
+      </div>
+      </div>
       </div>
     </section>
   );

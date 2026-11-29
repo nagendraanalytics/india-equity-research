@@ -14,7 +14,7 @@ export function DiscoverView() {
   if (res.state === "error") return <ErrorBox message={res.message} />;
   const lists = discoverLists(res.data.items);
   return (
-    <section className="dc-page sb">
+    <section className="dc-page sb fit">
       <div className="sb-head">
         <div>
           <h1 className="sb-title">Discover</h1>

@@ -50,7 +50,7 @@ export function AccountView() {
   if (res.state === "loading") return <Loading what="your account" />;
   if (res.state === "error" && res.status === 401) {
     return (
-      <section className="lg-page sb">
+      <section className="lg-page sb fit">
         <div className="sb-card">
           <h3>Log in to see your account</h3>
           <p><Link href="/login">Log in or create an account</Link></p>
@@ -60,7 +60,7 @@ export function AccountView() {
   }
   if (res.state === "error") return <ErrorBox message={res.message} />;
   return (
-    <section className="lg-page sb">
+    <section className="lg-page sb fit">
       <div className="sb-head">
         <div>
           <h1 className="sb-title">Account</h1>

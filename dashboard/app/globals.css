@@ -401,3 +401,33 @@ html, body { height:100%; }
 .side-account { margin-top:auto; padding:8px 0; } .side-account .side-link { background:none; border:0; width:100%; text-align:left; cursor:pointer; font:inherit; }
 a.wl-follow { text-decoration:none; display:inline-block; }
 .ac-check { display:flex !important; grid-auto-flow:column; align-items:center; gap:8px !important; color:inherit !important; font-size:14px !important; } .ac-check input { width:auto; }
+
+/* One screen on a desktop: the page never scrolls; long lists scroll inside their own panel.
+   Phones and short windows keep normal page scrolling. */
+@media (min-width:1101px) and (min-height:720px) {
+  .shell > main:has(.fit) { overflow:hidden; display:flex; flex-direction:column; padding:12px 16px; }
+  .fit { flex:1; min-height:0; margin:0; display:flex; flex-direction:column; }
+  .co-page.fit, .wl-page.fit, .ln-page.fit, .dc-page.fit, .lg-page.fit { display:block; overflow:auto; }
+  .fit > h1 { margin:0 0 6px; }
+  .td-list li { padding:5px 0; }
+
+  .fl-page .tiles { grid-template-columns:repeat(6,minmax(0,1fr)); margin:6px 0 10px; } .fl-page .tile { padding:6px 12px; } .fl-page .tile b { font-size:20px; }
+  .fl-page .freshness { margin:0 0 4px; }
+  .fl-body { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:14px; }
+  .fl-charts { grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:minmax(0,1fr); min-height:0; gap:10px; }
+  .fl-charts .panel { min-height:0; overflow:auto; padding:8px 10px; } .fl-charts .chart svg { max-height:165px; }
+  .fl-map { display:flex; flex-direction:column; min-height:0; } .fl-map h2 { margin:0 0 4px; font-size:14px; }
+  .fl-map .fleet-toolbar { margin:4px 0 8px; gap:10px; } .fl-map > .panel { max-height:90px; overflow:auto; padding:6px 8px; }
+  .fl-map .fleet-body { flex:1; min-height:0; display:flex; flex-direction:column; align-items:stretch; margin-top:8px; }
+  .fl-map .vlist { flex:1; height:auto; min-height:0; }
+  .fl-map .vrow { grid-template-columns:50px minmax(0,1fr) 84px 52px; } .fl-map .vrow > :nth-child(3) { display:none; }
+  .fl-map .drawer { position:static; max-height:170px; overflow:auto; margin-top:8px; }
+
+  .pl-page .stages { margin:6px 0; } .pl-page .fleet-toolbar { margin:4px 0 8px; }
+  .pl-body { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:14px; }
+  .pl-timeline { overflow:auto; min-height:0; }
+  .pl-body .fleet-body { margin:0; min-height:0; overflow:auto; display:flex; flex-direction:column; align-items:stretch; gap:12px; }
+  .pl-body .drawer { position:static; }
+
+  .cx.fit > h1 { margin:0 0 6px; } .cx.fit .cx-kpis { margin:6px 0; } .cx-body { flex:1; min-height:0; overflow:auto; }
+}

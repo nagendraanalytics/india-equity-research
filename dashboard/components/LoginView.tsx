@@ -32,7 +32,7 @@ export function LoginView() {
   };
 
   return (
-    <section className="lg-page sb">
+    <section className="lg-page sb fit">
       <div className="sb-head">
         <div>
           <h1 className="sb-title">{mode === "login" ? "Log in" : "Create your account"}</h1>
