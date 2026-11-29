@@ -357,3 +357,21 @@ html, body { height:100%; }
 /* Sources page */
 .src-tabs { margin:0 0 12px; } .src-page .st-card h2 { margin:0 0 6px; } .src-page .st-card { background:rgba(14,20,40,.72); border:1px solid rgba(120,150,230,.16); border-radius:16px; padding:14px; }
 .src-page .sg-counts { grid-template-columns:repeat(3,minmax(110px,170px)); }
+
+/* Company page */
+.co-head h1 { margin:0; } .co-head p { margin:2px 0 12px; }
+.co-verdict { display:grid; grid-template-columns:1fr auto; gap:20px; padding:18px 20px; border-radius:20px; border:1px solid var(--edge,rgba(120,150,230,.16)); background:rgba(14,20,40,.72); border-left:4px solid var(--k,#6f82a8); margin-bottom:12px; }
+@media (max-width:700px) { .co-verdict { grid-template-columns:1fr; } }
+.co-verdict p { margin:0 0 6px; } .co-kicker { color:var(--muted); font-size:12px; }
+.co-headline { font-size:30px; font-weight:700; letter-spacing:-.03em; color:var(--k,#fff); text-shadow:0 0 22px color-mix(in srgb,var(--k,#fff) 40%,transparent); }
+.co-detail { color:var(--muted); font-size:13.5px; max-width:56ch; }
+.co-good { --k:#2bf0a0; } .co-neutral { --k:#6c9bd1; } .co-warn { --k:#ffb547; } .co-bad { --k:#ff5c7a; } .co-none { --k:#6f82a8; }
+.co-nums { text-align:right; } @media (max-width:700px) { .co-nums { text-align:left; } }
+.co-price { font-size:30px !important; font-family:var(--mono); font-variant-numeric:tabular-nums; color:#fff; }
+.co-why { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:12px 0; } @media (max-width:800px) { .co-why { grid-template-columns:1fr; } }
+.co-why .sb-card, .co-cards .sb-card { background:rgba(14,20,40,.72); border:1px solid rgba(120,150,230,.16); border-radius:16px; padding:14px 16px; }
+.co-why h2, .co-cards h3 { margin:0 0 6px; font-size:15px; color:#fff; } .co-why ul { margin:0; padding-left:18px; display:grid; gap:4px; }
+.co-sub { margin:18px 0 0; font-size:18px; color:#fff; }
+.co-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; margin:8px 0 14px; }
+.co-kv { list-style:none; padding:0; margin:6px 0 0; display:grid; gap:6px; } .co-kv li { display:flex; justify-content:space-between; gap:10px; align-items:center; } .co-kv b { font-family:var(--mono); }
+.evidence-box { background:rgba(14,20,40,.5); border:1px solid rgba(120,150,230,.16); border-radius:14px; padding:10px 14px; margin:8px 0; } .evidence-box summary { cursor:pointer; font-weight:600; color:var(--accent); }
