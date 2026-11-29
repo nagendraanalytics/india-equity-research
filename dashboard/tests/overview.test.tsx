@@ -118,6 +118,13 @@ describe("overview market board", () => {
     expect(within(board).getAllByTestId("board-help").length).toBeGreaterThanOrEqual(4);
   });
 
+  it("explains the full analysis section in plain words below the board", async () => {
+    installFetch({ "GET /stocks": MORE, "GET /sectors": SECTORS });
+    render(<OverviewView />);
+    const help = await screen.findByTestId("ov-help");
+    expect(help.textContent).toMatch(/full analysis/i);
+  });
+
   it("has Top gainers and Top losers tabs showing the daily change", async () => {
     installFetch({ "GET /stocks": MORE, "GET /sectors": SECTORS });
     render(<OverviewView />);

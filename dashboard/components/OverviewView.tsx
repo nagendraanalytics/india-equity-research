@@ -62,7 +62,7 @@ export function OverviewView() {
     .map((s) => ({ label: s.name, x: s.long_term_score as number, y: s.short_term_score as number, rating: s.rating }));
   const confCount: Record<string, number> = {};
   for (const s of rows) confCount[s.confidence ?? "none"] = (confCount[s.confidence ?? "none"] ?? 0) + 1;
-  const CONF_COLOR: Record<string, string> = { high: "#5fc38f", medium: "#38d4e8", low: "#f0b84e", none: "#46596a" };
+  const CONF_COLOR: Record<string, string> = { high: "#2bf0a0", medium: "#22e1ff", low: "#ffb547", none: "#46596a" };
   const confSlices = Object.entries(confCount).map(([label, value]) => ({ label, value, color: CONF_COLOR[label] ?? "#6d8296" }));
   const sectorNames = [...new Set(all.map((s) => s.sector).filter((x): x is string => !!x))].sort();
   const th = (key: SortKey, label: string) => (
@@ -70,7 +70,7 @@ export function OverviewView() {
   );
 
   return (
-    <section>
+    <section className="ov">
       <h1 className="sr-only">Overview</h1>
       <div className="filters" role="search">
         <label>Search <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="name, code or ISIN" /></label>
@@ -88,8 +88,12 @@ export function OverviewView() {
       </div>
       <MarketBoard rows={rows} cap={cap} setCap={setCap} />
       <h2 className="sb-after">Full analysis and ratings</h2>
+      <p className="ov-help" data-testid="ov-help">
+        Below is the full analysis: each company's long-term and short-term score from the AI research runs, and a stance
+        (accumulate, hold, reduce, avoid). Click a stance to filter the table.
+      </p>
       <p className="label-banner">{stocks.data.items[0]?.label ?? "research signal — not an order or investment advice"}</p>
-      <p className="note">
+      <p className="note ov-note">
         Ratings are research stances (accumulate / hold / reduce / avoid) from placeholder thresholds that have not been
         calibrated yet. A stock with low confidence is shown as insufficient evidence rather than a stance.
       </p>
