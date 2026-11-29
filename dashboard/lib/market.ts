@@ -116,3 +116,20 @@ export function todayHighlights(items: StockItem[]): string[] {
   }
   return out;
 }
+
+export type DiscoverList = { id: "steady" | "rising" | "weak"; title: string; help: string; items: StockItem[] };
+
+/** Curated idea lists for people who do not know where to start. Each holds at most six stocks. */
+export function discoverLists(items: StockItem[]): DiscoverList[] {
+  const top = (rows: StockItem[]) => rows.slice(0, 6);
+  const steady = items.filter((s) => (s.long_term_score ?? -1) >= STRONG_AT && s.confidence === "high")
+    .sort((a, b) => b.long_term_score! - a.long_term_score!);
+  const rising = items.filter((s) => (s.chg_1m_pct ?? 0) > 0).sort((a, b) => b.chg_1m_pct! - a.chg_1m_pct!);
+  const weak = items.filter((s) => s.rating === "reduce" || s.rating === "avoid")
+    .sort((a, b) => (a.long_term_score ?? 100) - (b.long_term_score ?? 100));
+  return [
+    { id: "steady", title: "Strong and steady", help: "Good overall scores backed by strong, recent data.", items: top(steady) },
+    { id: "rising", title: "Rising this month", help: "Share prices that gained the most over the last month.", items: top(rising) },
+    { id: "weak", title: "Looking weak", help: "Companies whose signals mostly point the wrong way. Worth knowing about.", items: top(weak) },
+  ];
+}
