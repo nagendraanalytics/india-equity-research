@@ -15,6 +15,7 @@ const MARKET: Group = { title: "Market", items: [
   { href: "/stocks", label: "Stocks" },
   { href: "/signals", label: "Signals" },
   { href: "/watchlist", label: "Watchlist" },
+  { href: "/learn", label: "Learn" },
 ] };
 
 /** Operations and engineering menus. A customer build would hide these; here they sit behind a toggle. */
