@@ -10,6 +10,7 @@ type Group = { title: string; items: Item[] };
 
 const GROUPS: Group[] = [
   { title: "Market", items: [
+    { href: "/today", label: "Today" },
     { href: "/overview", label: "Overview", sub: [{ href: "/overview", label: "Market board" }, { href: "/overview/analysis", label: "Full analysis" }] },
     { href: "/sectors", label: "Sectors" },
     { href: "/stocks", label: "Stocks" },

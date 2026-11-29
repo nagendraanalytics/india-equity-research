@@ -375,3 +375,12 @@ html, body { height:100%; }
 .co-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; margin:8px 0 14px; }
 .co-kv { list-style:none; padding:0; margin:6px 0 0; display:grid; gap:6px; } .co-kv li { display:flex; justify-content:space-between; gap:10px; align-items:center; } .co-kv b { font-family:var(--mono); }
 .evidence-box { background:rgba(14,20,40,.5); border:1px solid rgba(120,150,230,.16); border-radius:14px; padding:10px 14px; margin:8px 0; } .evidence-box summary { cursor:pointer; font-weight:600; color:var(--accent); }
+
+/* Today page */
+.td-page { margin:0; } .td-grid { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:16px; align-items:start; } @media (max-width:1000px) { .td-grid { grid-template-columns:1fr; } }
+.td-left, .td-right { display:grid; gap:16px; min-width:0; }
+.td-points { margin:8px 0 0; padding-left:20px; display:grid; gap:8px; font-size:15px; line-height:1.45; } .td-points li::marker { color:var(--cy); font-weight:700; }
+.td-list { list-style:none; margin:8px 0 0; padding:0; display:grid; } .td-list li { display:grid; grid-template-columns:32px 1fr auto; gap:10px; align-items:center; padding:8px 0; border-top:1px solid var(--ln); } .td-list li:first-child { border-top:0; }
+.td-list small { display:block; color:var(--mut); font-size:11px; } .td-list b { font-family:var(--mono); font-variant-numeric:tabular-nums; }
+.td-links { display:flex; gap:16px; margin:0; }
+@media (min-width:1101px) and (min-height:720px) { .shell > main:has(.td-page) { overflow:hidden; display:flex; flex-direction:column; padding:12px 16px; } .td-page { flex:1; min-height:0; margin:0; } }

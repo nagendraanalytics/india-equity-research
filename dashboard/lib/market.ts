@@ -95,3 +95,24 @@ export function sectorPriceStats(items: StockItem[]): Record<string, SectorStat>
   for (const [k, a] of Object.entries(acc)) out[k] = { n: a.n, scored: a.scored, strong: a.strong, weak: a.weak, avg1d: mean(a.d), avg1m: mean(a.m) };
   return out;
 }
+
+/** Up to three plain sentences for a first-time reader: market mood, leading sector, biggest riser and faller. */
+export function todayHighlights(items: StockItem[]): string[] {
+  const out: string[] = [];
+  const b = breadth(items);
+  const { gainers, losers } = gainersLosers(items, 1);
+  if (b.strong + b.neutral + b.weak === 0 && gainers.length === 0) {
+    return ["Prices and scores are not loaded yet. They fill in after the nightly price scoring."];
+  }
+  const mood = marketMood(b);
+  if (mood.tone !== "none") out.push(`The market looks ${mood.label.toLowerCase()} today: ${mood.text}`);
+  const withMove = Object.entries(sectorPriceStats(items)).filter((e): e is [string, SectorStat & { avg1d: number }] => e[1].avg1d !== null);
+  if (withMove.length > 0) {
+    const [name, st] = withMove.sort((a, c) => c[1].avg1d - a[1].avg1d || a[0].localeCompare(c[0]))[0];
+    out.push(`${name} is leading today, ${st.avg1d >= 0 ? "up" : "down"} ${Math.abs(st.avg1d).toFixed(1)}% on average.`);
+  }
+  if (gainers.length > 0 && losers.length > 0) {
+    out.push(`${gainers[0].name} rose the most today (${pct(gainers[0].chg_1d_pct)}) and ${losers[0].name} fell the most (${pct(losers[0].chg_1d_pct)}).`);
+  }
+  return out;
+}

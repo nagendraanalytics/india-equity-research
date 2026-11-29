@@ -1,0 +1,67 @@
+"use client";
+import Link from "next/link";
+
+import { breadth, gainersLosers, marketMood, pct, todayHighlights } from "../lib/market";
+import { useApi } from "../lib/useApi";
+import type { StockItem, StocksResponse } from "../lib/types";
+import { Avatar, Help, IndexCard } from "./board";
+import { ErrorBox, Loading } from "./ui";
+
+function Movers({ title, rows, testid }: { title: string; rows: StockItem[]; testid: string }) {
+  return (
+    <div className="sb-card" data-testid={testid}>
+      <h3>{title}</h3>
+      {rows.length === 0 ? <p className="sb-sub">No daily changes yet.</p> : (
+        <ul className="td-list">
+          {rows.map((s) => (
+            <li key={s.isin}>
+              <Avatar name={s.name} />
+              <span><Link href={`/stocks/${encodeURIComponent(s.isin)}`}>{s.name}</Link><small>{s.sector ?? ""}</small></span>
+              <b className={(s.chg_1d_pct ?? 0) >= 0 ? "sb-up" : "sb-down"}>{pct(s.chg_1d_pct)}</b>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Home page for a first-time reader: how the market is doing, in plain words. */
+export function TodayView() {
+  const res = useApi<StocksResponse>("/stocks");
+  if (res.state === "loading") return <Loading what="today's market" />;
+  if (res.state === "error") return <ErrorBox message={res.message} />;
+  const rows = res.data.items;
+  const mood = marketMood(breadth(rows));
+  const points = todayHighlights(rows);
+  const { gainers, losers } = gainersLosers(rows, 5);
+  return (
+    <section className="td-page sb">
+      <div className="sb-head">
+        <div>
+          <h1 className="sb-title">Today</h1>
+          <p className="sb-sub">The market in plain words. Start here, then open any company for the full picture.</p>
+        </div>
+        <div className={`sb-mood sb-mood-${mood.tone}`}>
+          <span className="sb-mood-label">Market mood: {mood.label}</span>
+          <span className="sb-mood-text">{mood.text}</span>
+        </div>
+      </div>
+      <div className="td-grid">
+        <div className="td-left">
+          <div className="sb-card">
+            <h3>3 things to know today</h3>
+            <ol className="td-points">{points.map((p, i) => <li key={i} data-testid="today-point">{p}</li>)}</ol>
+          </div>
+          <IndexCard cap="" />
+        </div>
+        <div className="td-right">
+          <Movers title="Biggest risers today" rows={gainers} testid="today-risers" />
+          <Movers title="Biggest fallers today" rows={losers} testid="today-fallers" />
+          <Help>Daily changes come from the latest close. Open a company to see why it looks the way it does.</Help>
+          <p className="td-links"><Link href="/stocks">See all stocks</Link> <Link href="/sectors">See sectors</Link></p>
+        </div>
+      </div>
+    </section>
+  );
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { breadth, gainersLosers, marketMood, sectorPriceStats, sectorCapMatrix, strongestWeakest } from "../lib/market";
+import { breadth, gainersLosers, marketMood, sectorPriceStats, todayHighlights, sectorCapMatrix, strongestWeakest } from "../lib/market";
 import type { StockItem } from "../lib/types";
 
 const mk = (name: string, sector: string, cap: StockItem["cap_class"], p: number | null): StockItem => ({
@@ -72,5 +72,24 @@ describe("sectorPriceStats", () => {
     const s = sectorPriceStats(rows);
     expect(s["IT"]).toEqual({ n: 3, scored: 2, strong: 1, weak: 1, avg1d: 0.5, avg1m: 10 });
     expect(s["Pharma"]).toEqual({ n: 1, scored: 1, strong: 0, weak: 0, avg1d: null, avg1m: null });
+  });
+});
+
+describe("todayHighlights", () => {
+  const r = (name: string, sector: string, p: number | null, d: number | null) =>
+    ({ ...mk(name, sector, "Large", p), chg_1d_pct: d, chg_1m_pct: null }) as StockItem;
+  const rows = [r("Alpha", "IT", 80, 3), r("Beta", "IT", 70, 1), r("Gamma", "Pharma", 20, -2), r("Delta", "Pharma", 30, -4), r("Eps", "FMCG", 50, 0)];
+
+  it("gives up to three plain sentences: market mood, leading sector, biggest riser and faller", () => {
+    const h = todayHighlights(rows);
+    expect(h).toHaveLength(3);
+    expect(h[0]).toMatch(/market looks mixed|market looks strong|market looks weak/i);
+    expect(h[1]).toBe("IT is leading today, up 2.0% on average.");
+    expect(h[2]).toBe("Alpha rose the most today (+3.0%) and Delta fell the most (-4.0%).");
+  });
+
+  it("says prices are not loaded when nothing has a score or a daily change", () => {
+    const h = todayHighlights([r("A", "IT", null, null)]);
+    expect(h).toEqual(["Prices and scores are not loaded yet. They fill in after the nightly price scoring."]);
   });
 });
