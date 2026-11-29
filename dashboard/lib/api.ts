@@ -22,7 +22,7 @@ export function buildUrl(path: string, params?: Record<string, string | undefine
   return `${API_BASE}${path}${s ? `?${s}` : ""}`;
 }
 
-async function request<T>(method: "GET" | "POST", path: string, params?: Record<string, string | undefined | null>): Promise<T> {
+async function request<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, params?: Record<string, string | undefined | null>): Promise<T> {
   let res: Response;
   try {
     res = await fetch(buildUrl(path, params), { method, cache: "no-store" });
@@ -37,3 +37,5 @@ async function request<T>(method: "GET" | "POST", path: string, params?: Record<
 
 export const apiGet = <T,>(path: string, params?: Record<string, string | undefined | null>) => request<T>("GET", path, params);
 export const apiPost = <T,>(path: string) => request<T>("POST", path);
+export const apiPut = <T,>(path: string) => request<T>("PUT", path);
+export const apiDelete = <T,>(path: string) => request<T>("DELETE", path);

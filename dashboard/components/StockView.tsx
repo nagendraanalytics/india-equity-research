@@ -1,13 +1,15 @@
 "use client";
 import Link from "next/link";
+import { useState } from "react";
 
 import { pct } from "../lib/market";
 import { signalOf } from "../lib/signal";
 import { confidenceWords, firstItems, verdictOf } from "../lib/verdict";
 import { useApi } from "../lib/useApi";
+import { apiDelete, apiPut } from "../lib/api";
 import { Help } from "./board";
 import { Sparkline, ScoreCell } from "./charts";
-import type { HistoryResponse, StockDetail } from "../lib/types";
+import type { HistoryResponse, StockDetail, WatchlistResponse } from "../lib/types";
 import { AlgoCard } from "./AlgoCard";
 import { Freshness } from "./Freshness";
 import { ErrorBox, Loading, RatingBadge, Value, fmt } from "./ui";
@@ -17,6 +19,25 @@ const chg = (v: number | null) => (v === null ? "" : v >= 0 ? "sb-up" : "sb-down
 function numericEntries(v: unknown): Array<[string, number]> {
   if (!v || typeof v !== "object" || Array.isArray(v)) return [];
   return Object.entries(v as Record<string, unknown>).filter((e): e is [string, number] => typeof e[1] === "number");
+}
+
+function FollowButton({ isin }: { isin: string }) {
+  const [tick, setTick] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const wl = useApi<WatchlistResponse>("/watchlist", { r: String(tick) });
+  if (wl.state !== "ok") return null;
+  const following = wl.data.items.some((i) => i.isin === isin);
+  const toggle = async () => {
+    setBusy(true);
+    try { await (following ? apiDelete : apiPut)(`/watchlist/${encodeURIComponent(isin)}`); } catch { /* list reloads below and shows the true state */ }
+    setBusy(false);
+    setTick((n) => n + 1);
+  };
+  return (
+    <button type="button" className={`wl-follow${following ? " on" : ""}`} onClick={toggle} disabled={busy}>
+      {following ? "Following" : "Add to watchlist"}
+    </button>
+  );
 }
 
 export function StockView({ isin }: { isin: string }) {
@@ -36,7 +57,7 @@ export function StockView({ isin }: { isin: string }) {
   return (
     <section className="co-page">
       <div className="co-head">
-        <h1>{s.name} <small className="muted">{s.nse_code ?? s.isin}</small></h1>
+        <h1>{s.name} <small className="muted">{s.nse_code ?? s.isin}</small> <FollowButton isin={s.isin} /></h1>
         <p className="muted">{[s.sector, s.industry, s.cap_class && `${s.cap_class} cap`].filter(Boolean).join(" · ")}</p>
       </div>
       <div className={`co-verdict co-${v.tone}`} data-testid="verdict">

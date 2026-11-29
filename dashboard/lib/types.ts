@@ -49,6 +49,10 @@ export interface StockItem extends Fresh {
   confidence: string | null; rules_version: string | null; rating: string | null; label: string;
 }
 export interface StocksResponse extends ListMeta { items: StockItem[] }
+export interface WatchlistItem extends StockItem {
+  added_at: string; previous_rating: string | null; change: "improved" | "worsened" | "unchanged";
+}
+export interface WatchlistResponse { items: WatchlistItem[] }
 export interface StockDetail extends StockItem {
   agent_id: number | null; sub_scores: unknown; benefits: unknown; risks: unknown; red_flags: unknown;
   signal: SignalItem | null;
