@@ -46,3 +46,4 @@ export const apiPost = <T,>(path: string) => request<T>("POST", path);
 export const apiPut = <T,>(path: string) => request<T>("PUT", path);
 export const apiDelete = <T,>(path: string) => request<T>("DELETE", path);
 export const apiPostJson = <T,>(path: string, body: unknown) => request<T>("POST", path, undefined, body);
+export const apiPutJson = <T,>(path: string, body: unknown) => request<T>("PUT", path, undefined, body);

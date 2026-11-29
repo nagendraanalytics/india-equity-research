@@ -400,3 +400,4 @@ html, body { height:100%; }
 .lg-form input:focus { outline:2px solid var(--cy); outline-offset:1px; } .lg-switch { background:none; border:0; color:var(--cy); cursor:pointer; font:inherit; padding:0; text-decoration:underline; }
 .side-account { margin-top:auto; padding:8px 0; } .side-account .side-link { background:none; border:0; width:100%; text-align:left; cursor:pointer; font:inherit; }
 a.wl-follow { text-decoration:none; display:inline-block; }
+.ac-check { display:flex !important; grid-auto-flow:column; align-items:center; gap:8px !important; color:inherit !important; font-size:14px !important; } .ac-check input { width:auto; }

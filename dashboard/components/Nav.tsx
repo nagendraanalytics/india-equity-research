@@ -89,7 +89,10 @@ export function Nav() {
       </nav>
       <div className="side-account">
         {signedIn
-          ? <button type="button" className="side-link" onClick={logout}>Log out</button>
+          ? <>
+              <Link href="/account" onClick={close} className="side-link" aria-current={path === "/account" ? "page" : undefined}>Account</Link>
+              <button type="button" className="side-link" onClick={logout}>Log out</button>
+            </>
           : <Link href="/login" onClick={close} className="side-link">Log in</Link>}
       </div>
       <p className="side-foot note">Research tool for personal use. Not investment advice.</p>

@@ -147,3 +147,5 @@ export type UniverseItem = { isin: string; name: string; macro_sector: string | 
 export type AlgoUniverse = { algo: AlgoInfo; items: UniverseItem[]; count: number; label: string };
 
 export interface MarketIndexResponse { cap: string; series: string; note: string; points: Array<{ day: string; value: number }> }
+
+export interface Me { id: number; email: string; whatsapp_number: string | null; digest_opt_in: boolean }
