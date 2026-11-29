@@ -252,6 +252,25 @@ class WatchlistOut(BaseModel):
     items: list[WatchlistItemOut]
 
 
+class Credentials(BaseModel):
+    email: str
+    password: str
+
+
+class UserOut(BaseModel):
+    id: int
+    email: str
+
+
+class SessionOut(BaseModel):
+    token: str
+    user: UserOut
+
+
+class OkOut(BaseModel):
+    ok: bool = True
+
+
 class WatchingOut(BaseModel):
     isin: str
     watching: bool

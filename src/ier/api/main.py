@@ -49,10 +49,11 @@ from ier.algos.core import Ctx
 from ier.algos.runner import load_all
 from ier.algos.series import load_index_bars, load_price_bars
 from ier.algos.store import latest_composite, latest_composites, latest_results, peer_momentum
+from ier.api import auth as A
 from ier.api import schemas as S
 from ier.tools.exchange_filings import load_config as load_filings_config
 from ier.db.models import (Agent, AgentEvent, AlgoScore, Chunk, EvidenceLink, Fact, Instrument, Job, RunLog,
-                           Scorecard, SeriesPoint, Signal, Source, WatchlistItem)
+                           Scorecard, SeriesPoint, Signal, Source, User, AuthToken, WatchlistItem)
 from ier.runtime.events import AgentNode, tree
 from ier.runtime.queue import QUEUED, tier_names, tier_number
 from ier.runtime.triggers import MANUAL, on_manual
@@ -161,7 +162,7 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
     app = FastAPI(title="India equity research API (read-only, local use only)")
     app.state.session_factory = session_factory
     app.add_middleware(CORSMiddleware, allow_origins=[DASHBOARD_ORIGIN], allow_methods=["GET", "POST", "PUT", "DELETE"],
-                       allow_headers=["Last-Event-ID", "Content-Type"])
+                       allow_headers=["Last-Event-ID", "Content-Type", "Authorization"])
 
     def db():
         s = session_factory()
@@ -562,13 +563,75 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
                 "note": "Research view: equal-weighted average of the loaded companies' daily price moves, "
                         "starting at 100. Not a published index."}
 
+    # accounts ----------------------------------------------------------------------------
+    def clean_email(email: str) -> str:
+        e = email.strip().lower()
+        if "@" not in e or e.startswith("@") or e.endswith("@") or len(e) > 254 or " " in e:
+            raise HTTPException(422, "enter a valid email address")
+        return e
+
+    def open_session(s: Session, user: User) -> dict:
+        raw, hashed = A.new_token()
+        s.add(AuthToken(user_id=user.id, token_hash=hashed,
+                        expires_at=datetime.now(timezone.utc) + timedelta(days=A.TOKEN_DAYS)))
+        s.commit()
+        return {"token": raw, "user": {"id": user.id, "email": user.email}}
+
+    def bearer_token(authorization: str | None) -> str | None:
+        if authorization and authorization.lower().startswith("bearer "):
+            return authorization[7:].strip() or None
+        return None
+
+    def current_user(authorization: str | None = Header(default=None), s: Session = Depends(db)) -> User:
+        raw = bearer_token(authorization)
+        user = None
+        if raw:
+            user = s.scalar(select(User).join(AuthToken, AuthToken.user_id == User.id)
+                            .where(AuthToken.token_hash == A.token_hash(raw),
+                                   AuthToken.expires_at > datetime.now(timezone.utc)))
+        if user is None:
+            raise HTTPException(401, "log in to continue")
+        return user
+
+    @app.post("/auth/signup", response_model=S.SessionOut)
+    def signup(body: S.Credentials, s: Session = Depends(db)):
+        email = clean_email(body.email)
+        if len(body.password) < A.MIN_PASSWORD:
+            raise HTTPException(422, f"password must be at least {A.MIN_PASSWORD} characters")
+        if s.scalar(select(User.id).where(User.email == email)) is not None:
+            raise HTTPException(409, "an account with this email already exists")
+        user = User(email=email, password_hash=A.hash_password(body.password))
+        s.add(user)
+        s.flush()
+        return open_session(s, user)
+
+    @app.post("/auth/login", response_model=S.SessionOut)
+    def login(body: S.Credentials, s: Session = Depends(db)):
+        user = s.scalar(select(User).where(User.email == body.email.strip().lower()))
+        if user is None or not A.verify_password(body.password, user.password_hash):
+            raise HTTPException(401, "wrong email or password")
+        return open_session(s, user)
+
+    @app.post("/auth/logout", response_model=S.OkOut)
+    def logout(authorization: str | None = Header(default=None), s: Session = Depends(db)):
+        raw = bearer_token(authorization)
+        if raw:
+            s.query(AuthToken).filter(AuthToken.token_hash == A.token_hash(raw)).delete()
+            s.commit()
+        return {"ok": True}
+
+    @app.get("/auth/me", response_model=S.UserOut)
+    def me(user: User = Depends(current_user)):
+        return {"id": user.id, "email": user.email}
+
     STANCE_ORDER = {"avoid": 0, "reduce": 1, "hold": 2, "accumulate": 3}
 
     @app.get("/watchlist", response_model=S.WatchlistOut)
-    def watchlist(s: Session = Depends(db)):
+    def watchlist(user: User = Depends(current_user), s: Session = Depends(db)):
         q, _ = stock_rows(s)
         rows = s.execute(q.add_columns(WatchlistItem.added_at)
                          .join(WatchlistItem, WatchlistItem.instrument_id == Instrument.id)
+                         .where(WatchlistItem.user_id == user.id)
                          .order_by(WatchlistItem.added_at.desc(), Instrument.name)).all()
         items = []
         for r in rows:
@@ -584,20 +647,22 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
         return {"items": items}
 
     @app.put("/watchlist/{isin}", response_model=S.WatchingOut)
-    def watchlist_add(isin: str, s: Session = Depends(db)):
+    def watchlist_add(isin: str, user: User = Depends(current_user), s: Session = Depends(db)):
         inst = s.scalar(select(Instrument).where(Instrument.isin == isin))
         if inst is None:
             raise HTTPException(404, f"unknown ISIN {isin!r}")
-        if s.scalar(select(WatchlistItem.id).where(WatchlistItem.instrument_id == inst.id)) is None:
-            s.add(WatchlistItem(instrument_id=inst.id))
+        if s.scalar(select(WatchlistItem.id).where(WatchlistItem.instrument_id == inst.id,
+                                                   WatchlistItem.user_id == user.id)) is None:
+            s.add(WatchlistItem(user_id=user.id, instrument_id=inst.id))
             s.commit()
         return {"isin": isin, "watching": True}
 
     @app.delete("/watchlist/{isin}", response_model=S.WatchingOut)
-    def watchlist_remove(isin: str, s: Session = Depends(db)):
+    def watchlist_remove(isin: str, user: User = Depends(current_user), s: Session = Depends(db)):
         inst_id = s.scalar(select(Instrument.id).where(Instrument.isin == isin))
         if inst_id is not None:
-            s.query(WatchlistItem).filter(WatchlistItem.instrument_id == inst_id).delete()
+            s.query(WatchlistItem).filter(WatchlistItem.instrument_id == inst_id,
+                                          WatchlistItem.user_id == user.id).delete()
             s.commit()
         return {"isin": isin, "watching": False}
 

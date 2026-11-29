@@ -604,7 +604,8 @@ def test_api_is_read_only_except_rerun_check_and_watchlist_and_has_no_order_fiel
     writes = {(r.path, m) for r in app.routes if hasattr(r, "methods")
               for m in r.methods if m not in ("GET", "HEAD", "OPTIONS")}
     assert writes == {("/agents/{agent_id}/rerun", "POST"), ("/sources/{source_id}/check", "POST"),
-                      ("/watchlist/{isin}", "PUT"), ("/watchlist/{isin}", "DELETE")}
+                      ("/watchlist/{isin}", "PUT"), ("/watchlist/{isin}", "DELETE"),
+                      ("/auth/signup", "POST"), ("/auth/login", "POST"), ("/auth/logout", "POST")}
     schema = app.openapi()
     names = set()
 

@@ -2,6 +2,31 @@ from datetime import timedelta
 
 from tests.api.conftest import TODAY
 from tests.api.test_api import add_card, world
+from tests.api.test_auth_api import bearer, signup
+
+
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _login(client):
+    token = signup(client).json()["token"]
+    client.headers.update(bearer(token))
+
+
+def test_watchlist_needs_login(client):
+    client.headers.pop("Authorization")
+    assert client.get("/watchlist").status_code == 401
+    assert client.put("/watchlist/INE000000000").status_code == 401
+
+
+def test_each_person_has_their_own_list(client, factory):
+    w = world(factory)
+    client.put(f"/watchlist/{w['isin_a']}")
+    other = signup(client, "b@example.com").json()["token"]
+    assert client.get("/watchlist", headers=bearer(other)).json()["items"] == []
+    client.put(f"/watchlist/{w['isin_b']}", headers=bearer(other))
+    assert [i["isin"] for i in client.get("/watchlist").json()["items"]] == [w["isin_a"]]
 
 
 def test_watchlist_starts_empty(client, factory):

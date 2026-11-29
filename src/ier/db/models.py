@@ -259,11 +259,34 @@ class Signal(Base):
     reasons: Mapped[Any] = mapped_column(JSON, nullable=True)  # plain-language list[str]
 
 
-class WatchlistItem(Base):
-    """A stock the person follows. One row per instrument (single-user product for now)."""
-    __tablename__ = "watchlist"
+class User(Base):
+    """A customer account. Email is stored lower-case."""
+    __tablename__ = "users"
     id: Mapped[int] = mapped_column(primary_key=True)
-    instrument_id: Mapped[int] = mapped_column(ForeignKey("instruments.id"), unique=True)
+    email: Mapped[str] = mapped_column(String(254), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+    whatsapp_number: Mapped[str | None] = mapped_column(String(20))
+    digest_opt_in: Mapped[bool] = mapped_column(default=False, server_default="false")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class AuthToken(Base):
+    """A login session. Only the SHA-256 of the bearer token is stored."""
+    __tablename__ = "auth_tokens"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class WatchlistItem(Base):
+    """A stock a person follows. One row per (user, instrument)."""
+    __tablename__ = "watchlist"
+    __table_args__ = (UniqueConstraint("user_id", "instrument_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    instrument_id: Mapped[int] = mapped_column(ForeignKey("instruments.id"))
     added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
