@@ -10,9 +10,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <body>
-        <Nav />
-        <main>{children}</main>
-        <footer className="note">Research tool for personal use. Not investment advice.</footer>
+        <div className="shell">
+          <Nav />
+          <main>{children}</main>
+        </div>
       </body>
     </html>
   );

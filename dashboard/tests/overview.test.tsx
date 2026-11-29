@@ -16,7 +16,7 @@ const MORE = {
 describe("overview", () => {
   it("shows tiles, charts and one row per stock, best long-term score first", async () => {
     installFetch({ "GET /stocks": MORE, "GET /sectors": SECTORS });
-    render(<OverviewView />);
+    render(<OverviewView mode="analysis" />);
     await screen.findByText("Highest long-term scores");
     expect(screen.getAllByRole("img").length).toBeGreaterThanOrEqual(4);
     const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
@@ -27,7 +27,7 @@ describe("overview", () => {
 
   it("filters by search, sector and rating", async () => {
     installFetch({ "GET /stocks": MORE, "GET /sectors": SECTORS });
-    render(<OverviewView />);
+    render(<OverviewView mode="analysis" />);
     await screen.findByText("Highest long-term scores");
     fireEvent.change(screen.getByLabelText("Rating"), { target: { value: "avoid" } });
     expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(2);
@@ -40,7 +40,7 @@ describe("overview", () => {
 
   it("keeps the research-signal label and uncalibrated caveat visible", async () => {
     installFetch({ "GET /stocks": STOCKS, "GET /sectors": SECTORS });
-    render(<OverviewView />);
+    render(<OverviewView mode="analysis" />);
     await screen.findByText("Highest long-term scores");
     expect(screen.getByText(/not an order or investment advice/)).toBeTruthy();
     expect(screen.getByText(/not been\s+calibrated/)).toBeTruthy();
@@ -76,7 +76,7 @@ describe("charts", () => {
 describe("overview market cap and price scores", () => {
   it("filters by market cap and shows market cap and price scores per stock", async () => {
     installFetch({ "GET /stocks": MORE, "GET /sectors": SECTORS });
-    render(<OverviewView />);
+    render(<OverviewView mode="analysis" />);
     await screen.findByText("Highest long-term scores");
     const rows = () => within(screen.getByRole("table")).getAllByRole("row").slice(1);
     expect(rows()[0].textContent).toContain("Large");
@@ -118,9 +118,21 @@ describe("overview market board", () => {
     expect(within(board).getAllByTestId("board-help").length).toBeGreaterThanOrEqual(4);
   });
 
+  it("keeps the board on the market page and the long tables on the analysis page", async () => {
+    installFetch({ "GET /stocks": MORE, "GET /sectors": SECTORS });
+    const m = render(<OverviewView />);
+    await screen.findByTestId("market-board");
+    expect(screen.queryByRole("table", { name: /./ })).toBeNull();
+    expect(screen.queryByText("All stocks")).toBeNull();
+    m.unmount();
+    render(<OverviewView mode="analysis" />);
+    await screen.findByText("All stocks");
+    expect(screen.queryByTestId("market-board")).toBeNull();
+  });
+
   it("explains the full analysis section in plain words below the board", async () => {
     installFetch({ "GET /stocks": MORE, "GET /sectors": SECTORS });
-    render(<OverviewView />);
+    render(<OverviewView mode="analysis" />);
     const help = await screen.findByTestId("ov-help");
     expect(help.textContent).toMatch(/full analysis/i);
   });

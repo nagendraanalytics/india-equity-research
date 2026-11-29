@@ -16,7 +16,7 @@ import { Empty, ErrorBox, Loading } from "./ui";
 
 type SortKey = "name" | "sector" | "long" | "short" | "signal";
 
-export function OverviewView() {
+export function OverviewView({ mode = "market" }: { mode?: "market" | "analysis" }) {
   const stocks = useApi<StocksResponse>("/stocks");
   const sectors = useApi<SectorsResponse>("/sectors");
   const [sector, setSector] = useState("");
@@ -70,7 +70,7 @@ export function OverviewView() {
   );
 
   return (
-    <section className="ov">
+    <section className={`ov ov-${mode}`}>
       <h1 className="sr-only">Overview</h1>
       <div className="filters" role="search">
         <label>Search <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="name, code or ISIN" /></label>
@@ -86,7 +86,9 @@ export function OverviewView() {
           {[...RATINGS, "no rating"].map((n) => <option key={n} value={n}>{n}</option>)}
         </select></label>
       </div>
-      <MarketBoard rows={rows} cap={cap} setCap={setCap} />
+      {mode === "market" ? <MarketBoard rows={rows} cap={cap} setCap={setCap} /> : null}
+      {mode === "analysis" ? (
+      <>
       <h2 className="sb-after">Full analysis and ratings</h2>
       <p className="ov-help" data-testid="ov-help">
         Below is the full analysis: each company's long-term and short-term score from the AI research runs, and a stance
@@ -168,6 +170,8 @@ export function OverviewView() {
           </table>
         </>
       )}
+      </>
+      ) : null}
     </section>
   );
 }

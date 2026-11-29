@@ -51,7 +51,7 @@ describe("signal board", () => {
 
   it("opens sorted by signal, marks leans as provisional, and the stance chips filter", async () => {
     installFetch({ "GET /stocks": ITEMS, "GET /sectors": SECTORS });
-    render(<OverviewView />);
+    render(<OverviewView mode="analysis" />);
     await screen.findByText("All stocks");
     const order = () => screen.getAllByTestId("stock-row").map((r) => r.textContent ?? "");
     expect(order().map((t) => ["Top", "Mid", "Low"].find((n) => t.includes(n)))).toEqual(["Top", "Mid", "Low"]);

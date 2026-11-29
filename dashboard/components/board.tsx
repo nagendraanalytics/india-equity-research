@@ -130,13 +130,13 @@ export function MarketBoard({ rows, cap, setCap }: { rows: StockItem[]; cap: str
   const sectors = Object.keys(matrix).sort();
   const buckets = Array.from({ length: 10 }, () => 0);
   for (const s of rows) if (s.price_long_score !== null) buckets[Math.min(9, Math.floor(s.price_long_score / 10))] += 1;
-  const { strongest, weakest } = strongestWeakest(rows, 8);
-  const { gainers, losers } = gainersLosers(rows, 8);
+  const { strongest, weakest } = strongestWeakest(rows, 6);
+  const { gainers, losers } = gainersLosers(rows, 6);
   const list = listTab === "strongest" ? strongest : listTab === "weakest" ? weakest : listTab === "gainers" ? gainers : losers;
   const byChange = listTab === "gainers" || listTab === "losers";
   const scored = rows.filter((s) => s.price_long_score !== null);
-  const table = tableTab === "strongest" ? strongestWeakest(rows, 10).strongest
-    : tableTab === "weakest" ? strongestWeakest(rows, 10).weakest : [...rows].sort((a, b) => a.name.localeCompare(b.name)).slice(0, 10);
+  const table = tableTab === "strongest" ? strongestWeakest(rows, 5).strongest
+    : tableTab === "weakest" ? strongestWeakest(rows, 5).weakest : [...rows].sort((a, b) => a.name.localeCompare(b.name)).slice(0, 5);
   return (
     <div className="sb" data-testid="market-board">
       <div className="sb-head">
@@ -144,9 +144,12 @@ export function MarketBoard({ rows, cap, setCap }: { rows: StockItem[]; cap: str
           <h2 className="sb-title">Market overview</h2>
           <p className="sb-sub">Every IT, Healthcare and FMCG company, by sector and market cap.</p>
         </div>
-        <div className={`sb-mood sb-mood-${mood.tone}`} data-testid="board-mood">
-          <span className="sb-mood-label">Market mood: {mood.label}</span>
-          <span className="sb-mood-text">{mood.text}</span>
+        <div className="sb-head-right">
+          <Tabs label="Filter by market cap" value={cap} onChange={setCap} options={[["", "All"], ["Large", "Large"], ["Mid", "Mid"], ["Small", "Small"]]} />
+          <div className={`sb-mood sb-mood-${mood.tone}`} data-testid="board-mood">
+            <span className="sb-mood-label">Market mood: {mood.label}</span>
+            <span className="sb-mood-text">{mood.text}</span>
+          </div>
         </div>
       </div>
       <div className="sb-main">
@@ -156,16 +159,14 @@ export function MarketBoard({ rows, cap, setCap }: { rows: StockItem[]; cap: str
             <div className="sb-kpi sb-green"><span>Strong ({STRONG_AT}+)</span><b>{b.strong}</b><small>price trend looks healthy</small></div>
             <div className="sb-kpi sb-red"><span>Weak ({WEAK_AT} or less)</span><b>{b.weak}</b><small>price trend looks poor</small></div>
           </div>
-          <div className="sb-card">
-            <div className="sb-card-head"><div><h3>Show</h3><Help>Pick a market-cap group. Everything on this board follows it.</Help></div>
-              <Tabs label="Filter by market cap" value={cap} onChange={setCap} options={[["", "All"], ["Large", "Large"], ["Mid", "Mid"], ["Small", "Small"]]} /></div>
-          </div>
+          <div className="sb-charts">
           <IndexCard cap={cap} />
           <div className="sb-card">
             <div className="sb-card-head">
               <div><h3>Price strength spread</h3><Help>How many companies sit at each score from 0 to 100. A hump on the right means more strong companies. {scored.length} of {rows.length} scored.</Help></div>
             </div>
             <AreaChart values={buckets} title="Price score distribution" />
+          </div>
           </div>
           <div className="sb-card">
             <div className="sb-card-head">
@@ -187,7 +188,7 @@ export function MarketBoard({ rows, cap, setCap }: { rows: StockItem[]; cap: str
           </div>
         </div>
         <div className="sb-right">
-          <div className="sb-card">
+          <div className="sb-card sb-rank">
             <Help>Pick a list. Strongest and weakest use the long price score; gainers and losers use today's change.</Help>
             <Tabs label="Ranking" value={listTab} onChange={setListTab} options={[["strongest", "Strongest"], ["weakest", "Weakest"], ["gainers", "Top gainers"], ["losers", "Top losers"]]} />
             {list.length === 0 ? <p className="sb-sub">{byChange ? "No daily price changes yet." : "Nothing scored yet."}</p> : list.map((s) => (
@@ -198,7 +199,7 @@ export function MarketBoard({ rows, cap, setCap }: { rows: StockItem[]; cap: str
               </div>
             ))}
           </div>
-          <div className="sb-card">
+          <div className="sb-card sb-heat">
             <h3>Sector strength by market cap</h3><Help>Each box is the average price score for a sector and size. Green is strong, red is weak.</Help>
             <Heatmap title="Average price score by sector and market cap" rows={sectors} cols={[...CAP_COLS]}
               cell={(r, c) => {
