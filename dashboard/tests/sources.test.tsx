@@ -39,4 +39,26 @@ describe("sources view", () => {
     render(<SourcesView />);
     expect(await screen.findByText(/no such route|HTTP 404/i)).toBeInTheDocument();
   });
+
+  it("shows one segment at a time with tabs, counts what needs attention and explains the page", async () => {
+    const two = {
+      segments: [
+        { id: "macro", name: "Macro", note: null, connected: 1, total: 2, sources: [
+          item({ id: "a", name: "Source A", status: "connected" }), item({ id: "b", name: "Source B", status: "needs_key" })] },
+        { id: "news", name: "News", note: "Headlines only", connected: 0, total: 1, sources: [item({ id: "c", name: "Source C", status: "error", segment: "news" })] },
+      ],
+      connected: 1, total: 3, affects_score: false, note: "Display only: no source changes any score.",
+    };
+    installFetch({ "GET /sources": two });
+    render(<SourcesView />);
+    expect(await screen.findAllByTestId("source-row")).toHaveLength(2);
+    expect(screen.getByTestId("src-connected")).toHaveTextContent("1");
+    expect(screen.getByTestId("src-attention")).toHaveTextContent("2");
+    expect(screen.queryByText("Source C")).toBeNull();
+    await userEvent.click(within(screen.getByRole("group", { name: "Source group" })).getByRole("button", { name: /News/ }));
+    expect(screen.getAllByTestId("source-row")).toHaveLength(1);
+    expect(screen.getByText("Source C")).toBeInTheDocument();
+    expect(screen.getByText("Headlines only")).toBeInTheDocument();
+    expect(screen.getByTestId("board-help").textContent).toMatch(/connected/i);
+  });
 });
