@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -99,7 +99,7 @@ describe("signals layout", () => {
     const user = userEvent.setup();
     render(<SignalsView />);
     await screen.findAllByTestId("signal-row");
-    expect(screen.getByTestId("sg-count-accumulate")).toHaveTextContent("1");
+    await waitFor(() => expect(screen.getByTestId("sg-count-accumulate")).toHaveTextContent("1"));
     await user.click(within(screen.getByRole("group", { name: "Filter by signal" })).getByRole("button", { name: /hold/ }));
     expect(await screen.findAllByTestId("signal-row")).toHaveLength(1);
     expect(log.at(-1)).toBe("GET /signals?rating=hold");
