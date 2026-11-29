@@ -43,6 +43,7 @@ export interface SignalsResponse extends ListMeta { items: SignalItem[]; label: 
 export interface StockItem extends Fresh {
   isin: string; name: string; nse_code: string | null; bse_code: string | null;
   sector: string | null; industry: string | null; cap_class: "Large" | "Mid" | "Small" | null;
+  price_long_score: number | null; price_short_score: number | null;
   long_term_score: number | null; short_term_score: number | null;
   confidence: string | null; rules_version: string | null; rating: string | null; label: string;
 }

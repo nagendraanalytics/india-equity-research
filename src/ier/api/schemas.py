@@ -225,6 +225,9 @@ class StockItem(BaseModel):
     sector: str | None
     industry: str | None
     cap_class: str | None = None
+    # Price-based algorithm composites (no filings or LLM); None until prices have been scored.
+    price_long_score: float | None = None
+    price_short_score: float | None = None
     long_term_score: float | None
     short_term_score: float | None
     confidence: str | None

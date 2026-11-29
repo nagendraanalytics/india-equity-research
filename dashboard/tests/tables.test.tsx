@@ -87,3 +87,18 @@ describe("stock list cap class", () => {
     expect(log.at(-1)).toBe("GET /stocks?sector=Software&sort=name");
   });
 });
+
+describe("stock list price scores", () => {
+  it("shows price-based scores in their own labelled columns and sorts by them", async () => {
+    const { log } = installFetch({ "GET /stocks": STOCKS });
+    const user = userEvent.setup();
+    render(<StocksView sector="Software" />);
+    const rows = await screen.findAllByTestId("stock-row");
+    expect(within(rows[0]).getByTestId("price-long")).toHaveTextContent("64.5");
+    expect(within(rows[0]).getByTestId("price-short")).toHaveTextContent("41");
+    expect(within(rows[1]).getByTestId("price-long")).toHaveTextContent("—");
+    await user.click(screen.getByRole("button", { name: /sort by price score \(long-term\)/i }));
+    await screen.findAllByTestId("stock-row");
+    expect(log.at(-1)).toBe("GET /stocks?sector=Software&sort=price_long_score");
+  });
+});

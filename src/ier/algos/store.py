@@ -57,3 +57,18 @@ def peer_momentum(session: Session, macro_sector: str) -> dict[str, float]:
     for isin, value, _ in session.execute(q):
         out.setdefault(isin, value)
     return out
+
+
+def latest_composites(session: Session, cfg: dict) -> dict[int, Composite]:
+    """instrument_id -> price-based composite from each algorithm's newest stored result."""
+    from sqlalchemy.dialects.postgresql import distinct_on
+    rows = session.scalars(select(AlgoScore).ext(distinct_on(AlgoScore.instrument_id, AlgoScore.algo_id))
+                           .order_by(AlgoScore.instrument_id, AlgoScore.algo_id,
+                                     AlgoScore.as_of.desc(), AlgoScore.id.desc()))
+    by_inst: dict[int, dict[str, AlgoResult]] = {}
+    for r in rows:
+        by_inst.setdefault(r.instrument_id, {})[r.algo_id] = AlgoResult(r.score, r.value, r.reason)
+    load_all()
+    enabled = cfg.get("enabled_families")
+    algos = [a for a in all_algorithms() if not enabled or a.family in enabled]
+    return {i: compute_composite(res, algos) for i, res in by_inst.items()}

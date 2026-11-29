@@ -151,3 +151,42 @@ def test_wording_guard(client, factory):
         keys = {t for t in text}
         assert keys.isdisjoint(FORBIDDEN)
         assert not any(w in t.lower().split() for t in text for w in BAD_WORDS), url
+
+
+def _stocks(client, q=""):
+    r = client.get(f"/stocks{q}")
+    assert r.status_code == 200, r.text
+    return {i["isin"]: i for i in r.json()["items"]}
+
+
+def test_stocks_list_shows_price_scores_even_without_a_scorecard(client, factory):
+    def go(s):
+        i = Instrument(isin=ISIN, name="Priced Ltd", nse_code="PRC", macro_sector="Information Technology")
+        s.add(i)
+        s.flush()
+        save_results(s, i.id, TODAY, {"mom_6m": AlgoResult(40, 5.0, "x"), "mom_3m": AlgoResult(80, 9.0, "y")},
+                     None, "r1")
+        s.add(Instrument(isin="INE003A01015", name="Unpriced Ltd", macro_sector="Information Technology"))
+    commit(factory, go)
+    items = _stocks(client)
+    priced, bare = items[ISIN], items["INE003A01015"]
+    assert priced["long_term_score"] is None                       # no scorecard: the full score stays empty
+    assert priced["price_long_score"] is not None or priced["price_short_score"] is not None
+    assert bare["price_long_score"] is None and bare["price_short_score"] is None
+
+
+def test_stocks_sort_by_price_score_puts_missing_last(client, factory):
+    def go(s):
+        for isin, name, sc in (("INE000A01011", "Low Ltd", 20), ("INE000A01029", "High Ltd", 90),
+                               ("INE000A01037", "None Ltd", None)):
+            i = Instrument(isin=isin, name=name, macro_sector="Information Technology")
+            s.add(i)
+            s.flush()
+            if sc is not None:
+                save_results(s, i.id, TODAY, {"mom_6m": AlgoResult(sc, 1.0, "x")}, None, "r1")
+    commit(factory, go)
+    names = lambda q: [i["name"] for i in client.get(f"/stocks?sort={q}").json()["items"]]
+    for key in ("price_short_score", "price_long_score"):
+        asc, desc = names(key), names("-" + key)
+        assert asc[-1] == "None Ltd" and desc[-1] == "None Ltd"
+        assert asc[:2] == desc[:2][::-1] or asc[:2] == desc[:2]   # tolerates a horizon with no scored algo

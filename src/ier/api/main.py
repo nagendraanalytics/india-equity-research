@@ -48,7 +48,7 @@ from ier.algos.config import load_algo_config
 from ier.algos.core import Ctx
 from ier.algos.runner import load_all
 from ier.algos.series import load_index_bars, load_price_bars
-from ier.algos.store import latest_composite, latest_results, peer_momentum
+from ier.algos.store import latest_composite, latest_composites, latest_results, peer_momentum
 from ier.api import schemas as S
 from ier.tools.exchange_filings import load_config as load_filings_config
 from ier.db.models import (Agent, AgentEvent, AlgoScore, Chunk, EvidenceLink, Fact, Instrument, Job, RunLog,
@@ -64,7 +64,8 @@ RERUNNABLE_ROLES = ("company", "sector", "industry", "source", "segment")
 RATING = Literal["accumulate", "hold", "reduce", "avoid", "insufficient evidence"]
 UNCLASSIFIED = "unclassified"
 CAP_FILTERS = ("Large", "Mid", "Small", UNCLASSIFIED)
-SORT_KEYS = ("name", "sector", "industry", "long_term_score", "short_term_score", "as_of")
+SORT_KEYS = ("name", "sector", "industry", "long_term_score", "short_term_score", "as_of",
+             "price_long_score", "price_short_score")
 CONF_RANK = {"low": 0, "medium": 1, "high": 2}
 STREAM_BATCH = 500
 MAX_EVENT_ID = 2**63 - 1      # bigint
@@ -526,12 +527,26 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
             raise HTTPException(422, f"unknown sort key {key!r}; expected one of {list(SORT_KEYS)} "
                                      "(prefix '-' for descending)")
         q, sc = stock_rows(s, sector, industry, cap)
-        col = {"name": Instrument.name, "sector": Instrument.sector,
+        col = {"price_long_score": None, "price_short_score": None, "name": Instrument.name, "sector": Instrument.sector,
                "industry": Instrument.industry, "long_term_score": sc.c.long_term_score,
                "short_term_score": sc.c.short_term_score, "as_of": sc.c.run_date}[key]
-        q = q.order_by((col.desc() if desc else col.asc()).nulls_last(), Instrument.name,
-                       Instrument.isin)
-        items = [stock_item(r) for r in s.execute(q)]
+        price_sort = key in ("price_long_score", "price_short_score")
+        if price_sort:
+            q = q.order_by(Instrument.name, Instrument.isin)
+        else:
+            q = q.order_by((col.desc() if desc else col.asc()).nulls_last(), Instrument.name,
+                           Instrument.isin)
+        comps = latest_composites(s, load_algo_config())
+        items = []
+        for r in s.execute(q):
+            it = stock_item(r)
+            c = comps.get(r[0].id)
+            it["price_long_score"] = c.long if c else None
+            it["price_short_score"] = c.short if c else None
+            items.append(it)
+        if price_sort:
+            have = sorted((i for i in items if i[key] is not None), key=lambda i: i[key], reverse=desc)
+            items = have + [i for i in items if i[key] is None]
         return {"items": items, **meta(len(items))}
 
     @app.get("/stocks/{isin}", response_model=S.StockDetail)

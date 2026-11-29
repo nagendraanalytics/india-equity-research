@@ -10,6 +10,7 @@ import { Empty, ErrorBox, Loading, RatingBadge, fmt } from "./ui";
 const COLUMNS: Array<{ key: string; label: string }> = [
   { key: "name", label: "Stock" }, { key: "sector", label: "Sector" }, { key: "industry", label: "Industry" },
   { key: "long_term_score", label: "Long-term score" }, { key: "short_term_score", label: "Short-term score" },
+  { key: "price_long_score", label: "Price score (long-term)" }, { key: "price_short_score", label: "Price score (short-term)" },
   { key: "as_of", label: "Freshness" },
 ];
 
@@ -23,6 +24,7 @@ export function StocksView({ sector, industry }: { sector?: string; industry?: s
     <section>
       <h1>Stocks{sector ? ` · ${sector}` : ""}{industry ? ` · ${industry}` : ""}</h1>
       <p><Link href="/sectors">Back to sectors</Link></p>
+      <p className="muted">Price scores come from price history only (no filings or AI analysis). Long-term and short-term scores come from the full analysis.</p>
       <p>
         <label>Market cap{" "}
           <select value={cap} onChange={(e) => setCap(e.target.value)}>
@@ -55,6 +57,8 @@ export function StocksView({ sector, industry }: { sector?: string; industry?: s
                     <td><Link href={`/stocks/${encodeURIComponent(s.isin)}`}>{s.name}</Link><div className="muted">{s.isin}</div></td>
                     <td>{s.sector ?? "—"}</td><td>{s.industry ?? "—"}</td>
                     <td>{fmt(s.long_term_score)}</td><td>{fmt(s.short_term_score)}</td>
+                    <td data-testid="price-long">{fmt(s.price_long_score)}</td>
+                    <td data-testid="price-short">{fmt(s.price_short_score)}</td>
                     <td><Freshness as_of={s.as_of} age_days={s.age_days} stale={s.stale} /></td>
                     <td data-testid="cap">{s.cap_class ?? "Unclassified"}</td>
                     <td>{s.confidence ?? "—"}</td>
