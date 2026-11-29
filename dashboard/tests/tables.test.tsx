@@ -102,3 +102,48 @@ describe("stock list price scores", () => {
     expect(log.at(-1)).toBe("GET /stocks?sector=Software&sort=price_long_score");
   });
 });
+
+describe("stock list layout", () => {
+  const many = (n: number) => ({
+    ...STOCKS, count: n,
+    items: Array.from({ length: n }, (_, i) => ({ ...STOCKS.items[0], isin: `INE${String(i).padStart(3, "0")}A01011`, name: `Company ${String(i).padStart(2, "0")}`, nse_code: `C${i}` })),
+  });
+
+  it("pages the list so it fits one screen and keeps the range readable", async () => {
+    installFetch({ "GET /stocks": many(30) });
+    const user = userEvent.setup();
+    render(<StocksView />);
+    expect(await screen.findAllByTestId("stock-row")).toHaveLength(12);
+    expect(screen.getByTestId("st-range")).toHaveTextContent("1–12 of 30");
+    expect(screen.getByRole("button", { name: "Previous page" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    expect(screen.getByTestId("st-range")).toHaveTextContent("13–24 of 30");
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    expect(screen.getAllByTestId("stock-row")).toHaveLength(6);
+    expect(screen.getByRole("button", { name: "Next page" })).toBeDisabled();
+  });
+
+  it("searches by name or code on the page without another request and goes back to page 1", async () => {
+    const { log } = installFetch({ "GET /stocks": many(30) });
+    const user = userEvent.setup();
+    render(<StocksView />);
+    await screen.findAllByTestId("stock-row");
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    const before = log.length;
+    await user.type(screen.getByLabelText("Search"), "company 07");
+    expect(screen.getAllByTestId("stock-row")).toHaveLength(1);
+    expect(screen.getByTestId("st-range")).toHaveTextContent("1–1 of 1");
+    expect(log.length).toBe(before);
+  });
+
+  it("shows the last price and the daily and monthly change in green or red", async () => {
+    installFetch({ "GET /stocks": STOCKS });
+    render(<StocksView sector="Software" />);
+    const rows = await screen.findAllByTestId("stock-row");
+    expect(within(rows[0]).getByTestId("price")).toHaveTextContent("1,520.5");
+    expect(within(rows[0]).getByTestId("chg-1d")).toHaveTextContent("+1.8%");
+    expect(within(rows[0]).getByTestId("chg-1d")).toHaveClass("sb-up");
+    expect(within(rows[0]).getByTestId("chg-1m")).toHaveTextContent("+6.2%");
+    expect(within(rows[1]).getByTestId("price")).toHaveTextContent("—");
+  });
+});
