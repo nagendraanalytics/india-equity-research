@@ -147,3 +147,29 @@ describe("stock list layout", () => {
     expect(within(rows[1]).getByTestId("price")).toHaveTextContent("—");
   });
 });
+
+describe("sector page price view", () => {
+  const stocks = { ...STOCKS, items: [
+    { ...STOCKS.items[0], sector: "Software", cap_class: "Large", price_long_score: 70, chg_1d_pct: 2, chg_1m_pct: 5 },
+    { ...STOCKS.items[0], isin: "INE9", name: "Gamma", sector: "Software", cap_class: "Small", price_long_score: 30, chg_1d_pct: -1, chg_1m_pct: 3 },
+  ] };
+
+  it("adds price strength, strong and weak counts, daily change and a sector by market-cap heatmap", async () => {
+    installFetch({ "GET /sectors": SECTORS, "GET /stocks": stocks });
+    render(<SectorsView />);
+    const rows = await screen.findAllByTestId("sector-row");
+    expect(within(rows[0]).getByTestId("sec-strong")).toHaveTextContent("1");
+    expect(within(rows[0]).getByTestId("sec-weak")).toHaveTextContent("1");
+    expect(within(rows[0]).getByTestId("sec-1d")).toHaveTextContent("+0.5%");
+    expect(await screen.findByRole("img", { name: "Average price score by sector and market cap" })).toBeInTheDocument();
+    expect(screen.getAllByTestId("board-help").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("still lists the sectors when the stock prices are not available", async () => {
+    installFetch({ "GET /sectors": SECTORS });
+    render(<SectorsView />);
+    const rows = await screen.findAllByTestId("sector-row");
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0]).getByTestId("sec-1d")).toHaveTextContent("—");
+  });
+});

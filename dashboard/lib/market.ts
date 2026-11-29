@@ -72,3 +72,26 @@ export function marketMood(b: { strong: number; neutral: number; weak: number; u
   if (b.weak >= b.strong * 1.5 && b.weak > b.strong) return { tone: "weak", label: "Weak", text: detail };
   return { tone: "mixed", label: "Mixed", text: detail };
 }
+
+export type SectorStat = { n: number; scored: number; strong: number; weak: number; avg1d: number | null; avg1m: number | null };
+
+/** Per-sector counts of strong and weak price scores and the mean daily and monthly change. */
+export function sectorPriceStats(items: StockItem[]): Record<string, SectorStat> {
+  const acc: Record<string, SectorStat & { d: number[]; m: number[] }> = {};
+  for (const s of items) {
+    if (!s.sector) continue;
+    const a = (acc[s.sector] ??= { n: 0, scored: 0, strong: 0, weak: 0, avg1d: null, avg1m: null, d: [], m: [] });
+    a.n += 1;
+    if (s.price_long_score !== null) {
+      a.scored += 1;
+      if (s.price_long_score >= STRONG_AT) a.strong += 1;
+      else if (s.price_long_score <= WEAK_AT) a.weak += 1;
+    }
+    if (s.chg_1d_pct !== null) a.d.push(s.chg_1d_pct);
+    if (s.chg_1m_pct !== null) a.m.push(s.chg_1m_pct);
+  }
+  const mean = (v: number[]) => (v.length ? Math.round((v.reduce((x, y) => x + y, 0) / v.length) * 10) / 10 : null);
+  const out: Record<string, SectorStat> = {};
+  for (const [k, a] of Object.entries(acc)) out[k] = { n: a.n, scored: a.scored, strong: a.strong, weak: a.weak, avg1d: mean(a.d), avg1m: mean(a.m) };
+  return out;
+}

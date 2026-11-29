@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { breadth, gainersLosers, marketMood, sectorCapMatrix, strongestWeakest } from "../lib/market";
+import { breadth, gainersLosers, marketMood, sectorPriceStats, sectorCapMatrix, strongestWeakest } from "../lib/market";
 import type { StockItem } from "../lib/types";
 
 const mk = (name: string, sector: string, cap: StockItem["cap_class"], p: number | null): StockItem => ({
@@ -58,5 +58,19 @@ describe("marketMood", () => {
     const m = marketMood({ strong: 0, neutral: 0, weak: 0, unscored: 12 });
     expect(m.tone).toBe("none");
     expect(m.text).toContain("not scored");
+  });
+});
+
+describe("sectorPriceStats", () => {
+  const rows = [
+    { ...mk("A", "IT", "Large", 80), chg_1d_pct: 2, chg_1m_pct: 10 },
+    { ...mk("B", "IT", "Mid", 30), chg_1d_pct: -1, chg_1m_pct: null },
+    { ...mk("C", "IT", "Mid", null), chg_1d_pct: null, chg_1m_pct: null },
+    { ...mk("D", "Pharma", "Small", 50), chg_1d_pct: null, chg_1m_pct: null },
+  ] as StockItem[];
+  it("counts strong and weak companies and averages the daily and monthly change, skipping missing values", () => {
+    const s = sectorPriceStats(rows);
+    expect(s["IT"]).toEqual({ n: 3, scored: 2, strong: 1, weak: 1, avg1d: 0.5, avg1m: 10 });
+    expect(s["Pharma"]).toEqual({ n: 1, scored: 1, strong: 0, weak: 0, avg1d: null, avg1m: null });
   });
 });

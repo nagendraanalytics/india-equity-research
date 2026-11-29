@@ -9,7 +9,7 @@ import { Heatmap } from "./charts2";
 
 const PALETTE = ["#6d4df2", "#0fa5c0", "#c2358a", "#12a672", "#d9822b", "#3a63e0"];
 
-function Help({ children }: { children: ReactNode }) {
+export function Help({ children }: { children: ReactNode }) {
   return <p className="sb-help" data-testid="board-help">{children}</p>;
 }
 
