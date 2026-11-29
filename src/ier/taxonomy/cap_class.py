@@ -10,7 +10,7 @@ import csv
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from ier.db.models import Instrument
@@ -72,3 +72,15 @@ def load_cap_class(path: Path, session: Session) -> CapLoad:
         updated += 1
     session.flush()
     return CapLoad(updated=updated, unknown_isins=unknown)
+
+
+def mark_unclassified_small(session: Session) -> int:
+    """Set Small on every instrument that has no class yet.
+
+    Only valid after loading the full Large and Mid lists: by SEBI's definition every listed company
+    outside the top 250 is Small. A company listed after the AMFI period would also show as Small.
+    """
+    result = session.execute(
+        update(Instrument).where(Instrument.cap_class.is_(None)).values(cap_class="Small"))
+    session.flush()
+    return result.rowcount or 0

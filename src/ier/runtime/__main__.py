@@ -239,6 +239,9 @@ def _parser() -> argparse.ArgumentParser:
     lc.add_argument("csv", type=Path)
     lcc = sub.add_parser("load-cap-class", help="load Large/Mid/Small classes (isin,cap_class or AMFI CSV)")
     lcc.add_argument("csv", type=Path)
+    lcc.add_argument("--default-small", action="store_true",
+                     help="afterwards set Small on every instrument still without a class "
+                          "(only when the CSV holds the full Large and Mid lists)")
     sd = sub.add_parser("seed", help="create the agent tree for one macro sector")
     sd.add_argument("macro_sector")
     pl = sub.add_parser("plan", help="enqueue one run over the seeded agent tree")
@@ -286,11 +289,14 @@ def main(argv: list[str] | None = None, *, session_factory: Callable[[], Session
             s.commit()
         print(f"loaded {n} instruments from {args.csv}")
     elif args.command == "load-cap-class":
-        from ier.taxonomy.cap_class import load_cap_class
+        from ier.taxonomy.cap_class import load_cap_class, mark_unclassified_small
         with factory() as s:
             res = load_cap_class(args.csv, s)
+            small = mark_unclassified_small(s) if args.default_small else None
             s.commit()
         print(f"set cap_class on {res.updated} instruments from {args.csv}")
+        if small is not None:
+            print(f"set Small on {small} unclassified instruments")
         if res.unknown_isins:
             print(f"not in the database ({len(res.unknown_isins)}): {', '.join(res.unknown_isins)}")
     elif args.command == "seed":

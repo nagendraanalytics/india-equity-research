@@ -181,3 +181,14 @@ def test_load_cap_class_via_cli_reports_unknown(factory, capsys, tmp_path):
     assert "set cap_class on 1 instruments" in out and "INE000ZZ99999" in out
     with factory() as s:
         assert s.scalars(select(Instrument.cap_class).where(Instrument.isin == "INE009A01021")).one() == "Large"
+
+
+def test_load_cap_class_default_small_flag(factory, capsys, tmp_path):
+    assert main(["load-classification", str(CSV)], session_factory=factory) == 0
+    cap = tmp_path / "cap.csv"
+    cap.write_text("isin,cap_class\nINE009A01021,Large\n", encoding="utf-8")
+    assert main(["load-cap-class", str(cap), "--default-small"], session_factory=factory) == 0
+    assert "Small" in capsys.readouterr().out
+    with factory() as s:
+        classes = s.scalars(select(Instrument.cap_class)).all()
+    assert classes.count("Large") == 1 and None not in classes

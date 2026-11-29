@@ -92,3 +92,26 @@ def test_error_line_numbers_count_title_rows(session, tmp_path):
 def test_no_header_row_anywhere_rejected(session, tmp_path):
     with pytest.raises(ValueError, match="isin"):
         load_cap_class(_csv(tmp_path, "a,b\n1,2\n"), session)
+
+
+def test_mark_unclassified_small_leaves_set_classes_alone(session, tmp_path):
+    from ier.taxonomy.cap_class import mark_unclassified_small
+    load_classification(SAMPLE, session)
+    total = len(session.scalars(select(Instrument)).all())
+    load_cap_class(_csv(tmp_path, f"isin,cap_class\n{TCS},Large\n"), session)
+    assert mark_unclassified_small(session) == total - 1
+    assert _cap(session, TCS) == "Large"
+    assert _cap(session, INFY) == "Small"
+    assert mark_unclassified_small(session) == 0
+
+
+def test_shipped_amfi_file_is_100_large_150_mid_with_valid_isins():
+    import csv
+    import re
+    path = Path(__file__).resolve().parents[2] / "config" / "cap_class_amfi_2026H1.csv"
+    rows = list(csv.DictReader(open(path, newline="", encoding="utf-8")))
+    isins = [r["isin"] for r in rows]
+    assert len(rows) == 250 and len(set(isins)) == 250
+    assert all(re.fullmatch(r"IN[A-Z0-9]{10}", i) for i in isins)
+    assert [r["cap_class"] for r in rows[:100]] == ["Large"] * 100
+    assert [r["cap_class"] for r in rows[100:]] == ["Mid"] * 150
