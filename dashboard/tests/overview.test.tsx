@@ -109,6 +109,15 @@ describe("overview market board", () => {
     expect((screen.getByLabelText("Market cap") as HTMLSelectElement).value).toBe("Large");
   });
 
+  it("opens with a plain-English market mood line and explains each card", async () => {
+    installFetch({ "GET /stocks": MORE, "GET /sectors": SECTORS });
+    render(<OverviewView />);
+    const board = await screen.findByTestId("market-board");
+    const mood = within(board).getByTestId("board-mood");
+    expect(mood.textContent).toMatch(/scored companies are strong/);
+    expect(within(board).getAllByTestId("board-help").length).toBeGreaterThanOrEqual(4);
+  });
+
   it("has Top gainers and Top losers tabs showing the daily change", async () => {
     installFetch({ "GET /stocks": MORE, "GET /sectors": SECTORS });
     render(<OverviewView />);

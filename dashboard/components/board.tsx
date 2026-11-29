@@ -1,13 +1,17 @@
 "use client";
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 
-import { CAP_COLS, STRONG_AT, WEAK_AT, breadth, capLabel, gainersLosers, pct, sectorCapMatrix, strongestWeakest } from "../lib/market";
+import { CAP_COLS, STRONG_AT, WEAK_AT, breadth, capLabel, gainersLosers, marketMood, pct, sectorCapMatrix, strongestWeakest } from "../lib/market";
 import { useApi } from "../lib/useApi";
 import type { MarketIndexResponse, StockItem } from "../lib/types";
 import { Heatmap } from "./charts2";
 
-const PALETTE = ["#8b5cf6", "#f0a23a", "#101a3d", "#2fb67c", "#e0575b", "#3b82f6"];
+const PALETTE = ["#6d4df2", "#0fa5c0", "#c2358a", "#12a672", "#d9822b", "#3a63e0"];
+
+function Help({ children }: { children: ReactNode }) {
+  return <p className="sb-help" data-testid="board-help">{children}</p>;
+}
 
 export function Avatar({ name }: { name: string }) {
   const i = [...name].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETTE.length;
@@ -36,17 +40,17 @@ export function AreaChart({ values, title }: { values: number[]; title: string }
     <figure className="sb-chart">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title}>
         <defs><linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#a678f5" stopOpacity="0.45" /><stop offset="100%" stopColor="#a678f5" stopOpacity="0.02" />
+          <stop offset="0%" stopColor="#8b6cff" stopOpacity="0.55" /><stop offset="100%" stopColor="#8b6cff" stopOpacity="0.02" />
         </linearGradient></defs>
-        {[0, 0.5, 1].map((f) => <line key={f} x1={padL} x2={W - padR} y1={top + f * (H - top - bottom)} y2={top + f * (H - top - bottom)} stroke="#ece8f6" strokeDasharray="4 4" />)}
+        {[0, 0.5, 1].map((f) => <line key={f} x1={padL} x2={W - padR} y1={top + f * (H - top - bottom)} y2={top + f * (H - top - bottom)} stroke="#1d2a4a" strokeDasharray="4 4" />)}
         <path d={`${d} L${pts[pts.length - 1][0]},${H - bottom} L${pts[0][0]},${H - bottom} Z`} fill={`url(#${gid})`} />
-        <path d={d} fill="none" stroke="#9a62f0" strokeWidth="2.5" />
-        {values.map((v, i) => <circle key={i} cx={x(i)} cy={y(v)} r={i === peak ? 5 : 2.5} fill={i === peak ? "#101a3d" : "#9a62f0"}><title>{`${i * 10}-${i * 10 + 10}: ${v} companies`}</title></circle>)}
+        <path d={d} fill="none" stroke="#a48bff" strokeWidth="2.5" className="sb-glow" />
+        {values.map((v, i) => <circle key={i} cx={x(i)} cy={y(v)} r={i === peak ? 5 : 2.5} fill={i === peak ? "#22e1ff" : "#a48bff"}><title>{`${i * 10}-${i * 10 + 10}: ${v} companies`}</title></circle>)}
         <g transform={`translate(${Math.min(Math.max(pts[peak][0] - 52, 4), W - 110)},${Math.max(pts[peak][1] - 40, 2)})`}>
-          <rect width="104" height="30" rx="8" fill="#101a3d" /><text x="52" y="12" textAnchor="middle" fontSize="9" fill="#b8bfd8">{label}</text>
-          <text x="52" y="25" textAnchor="middle" fontSize="12" fontWeight="600" fill="#fff">{values[peak]} companies</text>
+          <rect width="104" height="30" rx="8" fill="#0b1226" stroke="#22e1ff" strokeOpacity="0.5" /><text x="52" y="12" textAnchor="middle" fontSize="9" fill="#8fa3c8">{label}</text>
+          <text x="52" y="25" textAnchor="middle" fontSize="12" fontWeight="600" fill="#e8f4ff">{values[peak]} companies</text>
         </g>
-        {values.map((_, i) => <text key={i} x={x(i)} y={H - 10} textAnchor="middle" fontSize="10" fill="#8a90a6">{i * 10}</text>)}
+        {values.map((_, i) => <text key={i} x={x(i)} y={H - 10} textAnchor="middle" fontSize="10" fill="#6f82a8">{i * 10}</text>)}
       </svg>
     </figure>
   );
@@ -82,14 +86,14 @@ export function IndexCard({ cap }: { cap: string }) {
         <figure className="sb-chart">
           <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Market index">
             <defs><linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={up ? "#2fb67c" : "#e0575b"} stopOpacity="0.25" /><stop offset="100%" stopColor={up ? "#2fb67c" : "#e0575b"} stopOpacity="0.02" />
+              <stop offset="0%" stopColor={up ? "#2bf0a0" : "#ff5c7a"} stopOpacity="0.35" /><stop offset="100%" stopColor={up ? "#2bf0a0" : "#ff5c7a"} stopOpacity="0.02" />
             </linearGradient></defs>
-            {[0, 0.5, 1].map((f) => <g key={f}><line x1={padL} x2={W - padR} y1={top + f * (H - top - bottom)} y2={top + f * (H - top - bottom)} stroke="#ece8f6" strokeDasharray="4 4" />
-              <text x={padL - 6} y={top + f * (H - top - bottom) + 3} textAnchor="end" fontSize="10" fill="#8a90a6">{(hi - f * span).toFixed(0)}</text></g>)}
+            {[0, 0.5, 1].map((f) => <g key={f}><line x1={padL} x2={W - padR} y1={top + f * (H - top - bottom)} y2={top + f * (H - top - bottom)} stroke="#1d2a4a" strokeDasharray="4 4" />
+              <text x={padL - 6} y={top + f * (H - top - bottom) + 3} textAnchor="end" fontSize="10" fill="#6f82a8">{(hi - f * span).toFixed(0)}</text></g>)}
             <path d={`${line} L${x(vals.length - 1)},${H - bottom} L${x(0)},${H - bottom} Z`} fill={`url(#${gid})`} />
-            <path d={line} fill="none" stroke={up ? "#1f9d68" : "#d8484d"} strokeWidth="2.2" />
-            <circle cx={x(vals.length - 1)} cy={y(vals[vals.length - 1])} r="4.5" fill="#101a3d"><title>{`${pts[pts.length - 1].day}: ${pts[pts.length - 1].value.toFixed(1)}`}</title></circle>
-            {ticks.map((i) => <text key={i} x={x(i)} y={H - 8} textAnchor={i === 0 ? "start" : i === vals.length - 1 ? "end" : "middle"} fontSize="10" fill="#8a90a6">{pts[i].day}</text>)}
+            <path d={line} fill="none" stroke={up ? "#2bf0a0" : "#ff5c7a"} strokeWidth="2.2" className="sb-glow" />
+            <circle cx={x(vals.length - 1)} cy={y(vals[vals.length - 1])} r="4.5" fill="#22e1ff"><title>{`${pts[pts.length - 1].day}: ${pts[pts.length - 1].value.toFixed(1)}`}</title></circle>
+            {ticks.map((i) => <text key={i} x={x(i)} y={H - 8} textAnchor={i === 0 ? "start" : i === vals.length - 1 ? "end" : "middle"} fontSize="10" fill="#6f82a8">{pts[i].day}</text>)}
           </svg>
         </figure>
         <p className="sb-sub">{res.data.note}</p>
@@ -99,7 +103,7 @@ export function IndexCard({ cap }: { cap: string }) {
   return (
     <div className="sb-card">
       <div className="sb-card-head">
-        <div><h3>Market index</h3><p className="sb-sub">Equal-weighted, {cap && cap !== "unclassified" ? `${cap} caps` : "all companies"}</p></div>
+        <div><h3>Market index</h3><Help>Where prices have moved on average. Rising line means the group is going up. Equal-weighted, {cap && cap !== "unclassified" ? `${cap} caps` : "all companies"}.</Help></div>
         <Tabs label="Index range" value={range} onChange={setRange} options={RANGES.map((r) => [r[0], r[1]] as [string, string])} />
       </div>
       {body()}
@@ -121,6 +125,7 @@ export function MarketBoard({ rows, cap, setCap }: { rows: StockItem[]; cap: str
   const [listTab, setListTab] = useState<"strongest" | "weakest" | "gainers" | "losers">("strongest");
   const [tableTab, setTableTab] = useState<"active" | "strongest" | "weakest">("active");
   const b = breadth(rows);
+  const mood = marketMood(b);
   const matrix = sectorCapMatrix(rows);
   const sectors = Object.keys(matrix).sort();
   const buckets = Array.from({ length: 10 }, () => 0);
@@ -137,33 +142,37 @@ export function MarketBoard({ rows, cap, setCap }: { rows: StockItem[]; cap: str
       <div className="sb-head">
         <div>
           <h2 className="sb-title">Market overview</h2>
-          <p className="sb-sub">Review every IT, Healthcare and FMCG company by sector and market cap.</p>
+          <p className="sb-sub">Every IT, Healthcare and FMCG company, by sector and market cap.</p>
+        </div>
+        <div className={`sb-mood sb-mood-${mood.tone}`} data-testid="board-mood">
+          <span className="sb-mood-label">Market mood: {mood.label}</span>
+          <span className="sb-mood-text">{mood.text}</span>
         </div>
       </div>
       <div className="sb-main">
         <div className="sb-left">
           <div className="sb-kpis">
-            <div className="sb-kpi sb-orange"><span>Companies tracked</span><b>{rows.length}</b></div>
-            <div className="sb-kpi sb-purple"><span>Strong price score ({STRONG_AT}+)</span><b>{b.strong}</b></div>
-            <div className="sb-kpi sb-navy"><span>Weak price score ({WEAK_AT} or less)</span><b>{b.weak}</b></div>
+            <div className="sb-kpi sb-cyan"><span>Companies tracked</span><b>{rows.length}</b><small>in the current filter</small></div>
+            <div className="sb-kpi sb-green"><span>Strong ({STRONG_AT}+)</span><b>{b.strong}</b><small>price trend looks healthy</small></div>
+            <div className="sb-kpi sb-red"><span>Weak ({WEAK_AT} or less)</span><b>{b.weak}</b><small>price trend looks poor</small></div>
           </div>
           <div className="sb-card">
-            <div className="sb-card-head"><h3>Show</h3>
+            <div className="sb-card-head"><div><h3>Show</h3><Help>Pick a market-cap group. Everything on this board follows it.</Help></div>
               <Tabs label="Filter by market cap" value={cap} onChange={setCap} options={[["", "All"], ["Large", "Large"], ["Mid", "Mid"], ["Small", "Small"]]} /></div>
           </div>
           <IndexCard cap={cap} />
           <div className="sb-card">
             <div className="sb-card-head">
-              <div><h3>Price strength spread</h3><p className="sb-sub">{scored.length} of {rows.length} companies scored · long-term price score, 0-100</p></div>
+              <div><h3>Price strength spread</h3><Help>How many companies sit at each score from 0 to 100. A hump on the right means more strong companies. {scored.length} of {rows.length} scored.</Help></div>
             </div>
             <AreaChart values={buckets} title="Price score distribution" />
           </div>
           <div className="sb-card">
             <div className="sb-card-head">
-              <h3>Overview</h3>
+              <div><h3>Companies</h3><Help>Price score is 0-100: higher is a stronger price trend. Long is the longer view, short is the recent view.</Help></div>
               <Tabs label="Overview table" value={tableTab} onChange={setTableTab} options={[["active", "All"], ["strongest", "Strongest"], ["weakest", "Weakest"]]} />
             </div>
-            <div className="sb-grid sb-grid-head"><span>Stock</span><span>Sector</span><span>Market cap</span><span>Price</span><span>1D</span><span>Price score (long)</span><span>Price score (short)</span></div>
+            <div className="sb-grid sb-grid-head"><span>Stock</span><span>Sector</span><span>Market cap</span><span>Price</span><span>1D</span><span>Long score</span><span>Short score</span></div>
             {table.map((s) => (
               <div className="sb-grid" key={s.isin} data-testid="board-row">
                 <span className="sb-name"><Avatar name={s.name} /><Link href={`/stocks/${encodeURIComponent(s.isin)}`}>{s.name}</Link></span>
@@ -179,6 +188,7 @@ export function MarketBoard({ rows, cap, setCap }: { rows: StockItem[]; cap: str
         </div>
         <div className="sb-right">
           <div className="sb-card">
+            <Help>Pick a list. Strongest and weakest use the long price score; gainers and losers use today's change.</Help>
             <Tabs label="Ranking" value={listTab} onChange={setListTab} options={[["strongest", "Strongest"], ["weakest", "Weakest"], ["gainers", "Top gainers"], ["losers", "Top losers"]]} />
             {list.length === 0 ? <p className="sb-sub">{byChange ? "No daily price changes yet." : "Nothing scored yet."}</p> : list.map((s) => (
               <div className="sb-li" key={s.isin} data-testid="board-li">
@@ -189,13 +199,13 @@ export function MarketBoard({ rows, cap, setCap }: { rows: StockItem[]; cap: str
             ))}
           </div>
           <div className="sb-card">
-            <h3>Sector strength by market cap</h3>
+            <h3>Sector strength by market cap</h3><Help>Each box is the average price score for a sector and size. Green is strong, red is weak.</Help>
             <Heatmap title="Average price score by sector and market cap" rows={sectors} cols={[...CAP_COLS]}
               cell={(r, c) => {
                 const v = matrix[r]?.[c]?.avg ?? 0;
-                return { value: v, color: v >= STRONG_AT ? "#2fb67c" : v <= WEAK_AT ? "#e0575b" : "#f0a23a" };
+                return { value: v, color: v >= STRONG_AT ? "#2bf0a0" : v <= WEAK_AT ? "#ff5c7a" : "#ffb547" };
               }} />
-            <p className="sb-sub">Average price score per sector and market-cap class. Strong is {STRONG_AT} or more, weak is {WEAK_AT} or less (placeholder thresholds).</p>
+            <p className="sb-sub">Strong is {STRONG_AT} or more, weak is {WEAK_AT} or less (placeholder thresholds).</p>
           </div>
         </div>
       </div>

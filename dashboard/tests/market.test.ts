@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { breadth, gainersLosers, sectorCapMatrix, strongestWeakest } from "../lib/market";
+import { breadth, gainersLosers, marketMood, sectorCapMatrix, strongestWeakest } from "../lib/market";
 import type { StockItem } from "../lib/types";
 
 const mk = (name: string, sector: string, cap: StockItem["cap_class"], p: number | null): StockItem => ({
@@ -39,5 +39,24 @@ describe("market helpers", () => {
     const { gainers, losers } = gainersLosers(withChg, 2);
     expect(gainers.map((s) => s.name)).toEqual(["A", "C"]);
     expect(losers.map((s) => s.name)).toEqual(["B", "C"]);
+  });
+});
+
+describe("marketMood", () => {
+  it("says strong when strong companies clearly outnumber weak ones", () => {
+    const m = marketMood({ strong: 30, neutral: 10, weak: 10, unscored: 0 });
+    expect(m.tone).toBe("strong");
+    expect(m.text).toContain("30 of 50");
+  });
+  it("says weak when weak companies clearly outnumber strong ones", () => {
+    expect(marketMood({ strong: 5, neutral: 10, weak: 35, unscored: 2 }).tone).toBe("weak");
+  });
+  it("says mixed when neither side leads", () => {
+    expect(marketMood({ strong: 20, neutral: 10, weak: 20, unscored: 0 }).tone).toBe("mixed");
+  });
+  it("says not scored yet when nothing has a score", () => {
+    const m = marketMood({ strong: 0, neutral: 0, weak: 0, unscored: 12 });
+    expect(m.tone).toBe("none");
+    expect(m.text).toContain("not scored");
   });
 });

@@ -60,3 +60,15 @@ export function gainersLosers(items: StockItem[], n: number) {
 export function pct(v: number | null): string {
   return v === null ? "—" : `${v > 0 ? "+" : ""}${(Math.round(v * 10) / 10).toFixed(1)}%`;
 }
+
+export type Mood = { tone: "strong" | "weak" | "mixed" | "none"; label: string; text: string };
+
+/** One plain-English verdict from the strong/weak counts. Leads when one side has 1.5x the other. */
+export function marketMood(b: { strong: number; neutral: number; weak: number; unscored: number }): Mood {
+  const scored = b.strong + b.neutral + b.weak;
+  if (scored === 0) return { tone: "none", label: "No data yet", text: "Companies are not scored yet. Run the price scoring to fill this in." };
+  const detail = `${b.strong} of ${scored} scored companies are strong and ${b.weak} are weak.`;
+  if (b.strong >= b.weak * 1.5 && b.strong > b.weak) return { tone: "strong", label: "Strong", text: detail };
+  if (b.weak >= b.strong * 1.5 && b.weak > b.strong) return { tone: "weak", label: "Weak", text: detail };
+  return { tone: "mixed", label: "Mixed", text: detail };
+}
