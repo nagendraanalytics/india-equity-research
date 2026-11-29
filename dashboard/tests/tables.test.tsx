@@ -67,3 +67,23 @@ describe("stock page", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/unknown ISIN/);
   });
 });
+
+describe("stock list cap class", () => {
+  it("shows a cap badge per stock and filters by cap class", async () => {
+    const { log } = installFetch({ "GET /stocks": STOCKS });
+    const user = userEvent.setup();
+    render(<StocksView sector="Software" />);
+    const rows = await screen.findAllByTestId("stock-row");
+    expect(within(rows[0]).getByTestId("cap")).toHaveTextContent("Large");
+    expect(within(rows[1]).getByTestId("cap")).toHaveTextContent("Unclassified");
+    await user.selectOptions(screen.getByLabelText(/market cap/i), "Large");
+    await screen.findAllByTestId("stock-row");
+    expect(log.at(-1)).toBe("GET /stocks?sector=Software&cap=Large&sort=name");
+    await user.selectOptions(screen.getByLabelText(/market cap/i), "unclassified");
+    await screen.findAllByTestId("stock-row");
+    expect(log.at(-1)).toBe("GET /stocks?sector=Software&cap=unclassified&sort=name");
+    await user.selectOptions(screen.getByLabelText(/market cap/i), "");
+    await screen.findAllByTestId("stock-row");
+    expect(log.at(-1)).toBe("GET /stocks?sector=Software&sort=name");
+  });
+});

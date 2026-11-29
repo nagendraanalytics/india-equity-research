@@ -62,6 +62,8 @@ DASHBOARD_ORIGIN = "http://localhost:3000"
 # Roles whose jobs have a registered handler (ier.graph.company.register_default_handlers).
 RERUNNABLE_ROLES = ("company", "sector", "industry", "source", "segment")
 RATING = Literal["accumulate", "hold", "reduce", "avoid", "insufficient evidence"]
+UNCLASSIFIED = "unclassified"
+CAP_FILTERS = ("Large", "Mid", "Small", UNCLASSIFIED)
 SORT_KEYS = ("name", "sector", "industry", "long_term_score", "short_term_score", "as_of")
 CONF_RANK = {"low": 0, "medium": 1, "high": 2}
 STREAM_BATCH = 500
@@ -187,7 +189,7 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
                 .order_by(Signal.instrument_id, Signal.run_date.desc(), Signal.id.desc())
                 .subquery())
 
-    def stock_rows(s: Session, sector=None, industry=None):
+    def stock_rows(s: Session, sector=None, industry=None, cap=None):
         sc, sg = latest_cards(), latest_signals()
         q = (select(Instrument, sc.c.long_term_score, sc.c.short_term_score, sc.c.confidence,
                     sc.c.rules_version, sc.c.run_date, sc.c.sub_scores, sc.c.benefits, sc.c.risks,
@@ -199,13 +201,17 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
             q = q.where(Instrument.sector == sector)
         if industry is not None:
             q = q.where(Instrument.industry == industry)
+        if cap == UNCLASSIFIED:
+            q = q.where(Instrument.cap_class.is_(None))
+        elif cap is not None:
+            q = q.where(Instrument.cap_class == cap)
         return q, sc
 
     def stock_item(r) -> dict:
         i = r[0]
         return {"isin": i.isin, "name": i.name, "nse_code": i.nse_code, "bse_code": i.bse_code,
-                "sector": i.sector, "industry": i.industry, "long_term_score": r.long_term_score,
-                "short_term_score": r.short_term_score, "confidence": r.confidence,
+                "sector": i.sector, "industry": i.industry, "cap_class": i.cap_class,
+                "long_term_score": r.long_term_score, "short_term_score": r.short_term_score, "confidence": r.confidence,
                 "rules_version": r.rules_version, **fresh(r.run_date), "rating": r.rating}
 
     def signal_out(r, conf) -> dict:
@@ -510,14 +516,16 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
 
     # stocks / sectors / signals ----------------------------------------------------------
     @app.get("/stocks", response_model=S.StocksOut)
-    def stocks(sector: str | None = None, industry: str | None = None,
+    def stocks(sector: str | None = None, industry: str | None = None, cap: str | None = None,
                sort: str = Query("name"), s: Session = Depends(db)):
+        if cap is not None and cap not in CAP_FILTERS:
+            raise HTTPException(422, f"unknown cap {cap!r}; expected one of {list(CAP_FILTERS)}")
         desc = sort.startswith("-")
         key = sort[1:] if desc else sort
         if key not in SORT_KEYS:
             raise HTTPException(422, f"unknown sort key {key!r}; expected one of {list(SORT_KEYS)} "
                                      "(prefix '-' for descending)")
-        q, sc = stock_rows(s, sector, industry)
+        q, sc = stock_rows(s, sector, industry, cap)
         col = {"name": Instrument.name, "sector": Instrument.sector,
                "industry": Instrument.industry, "long_term_score": sc.c.long_term_score,
                "short_term_score": sc.c.short_term_score, "as_of": sc.c.run_date}[key]

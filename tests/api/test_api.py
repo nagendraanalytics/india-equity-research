@@ -939,3 +939,26 @@ def test_agents_activity_lists_lifecycle_events_across_agents_newest_first(clien
     assert [e["kind"] for e in ev] == ["completed", "started", "started"]   # 'output' excluded
     assert {e["agent_id"] for e in ev} == {w["ca"], w["cb"]}
     assert client.get("/agents/activity", params={"limit": 0}).status_code == 422
+
+
+def test_stocks_expose_cap_class_and_filter_by_it(client, factory):
+    w = world(factory)
+
+    def set_cap(s):
+        s.get(Instrument, w["a"]).cap_class = "Large"
+        s.get(Instrument, w["b"]).cap_class = "Small"
+    commit(factory, set_cap)
+
+    def names(q):
+        r = client.get(f"/stocks?{q}")
+        assert r.status_code == 200, r.text
+        return [i["name"] for i in r.json()["items"]]
+    items = {i["name"]: i for i in client.get("/stocks").json()["items"]}
+    assert items["Alpha Ltd"]["cap_class"] == "Large" and items["Beta Ltd"]["cap_class"] == "Small"
+    assert items["Gamma Ltd"]["cap_class"] is None
+    assert names("cap=Large&sort=name") == ["Alpha Ltd"]
+    assert names("cap=Small") == ["Beta Ltd"]
+    assert names("cap=Mid") == []
+    assert names("cap=unclassified&sort=name") == ["Gamma Ltd"]
+    assert client.get("/stocks?cap=Jumbo").status_code == 422
+    assert client.get(f"/stocks/{w['isin_a']}").json()["cap_class"] == "Large"

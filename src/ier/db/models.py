@@ -53,6 +53,7 @@ class Instrument(Base):
     surveillance_flag: Mapped[str | None] = mapped_column(String(32))
     listing_date: Mapped[date | None] = mapped_column(Date)
     avg_daily_value: Mapped[float | None] = mapped_column(Float)
+    cap_class: Mapped[str | None] = mapped_column(String(8))
 
 
 class Source(Base):

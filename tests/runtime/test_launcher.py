@@ -170,3 +170,14 @@ def test_purge_tier3_apply_deletes_only_tier3_facts(factory, capsys):
     with factory() as s:
         assert {f.id for f in s.scalars(select(Fact))} == {ids[1], ids[2]}
     assert "deleted 1" in capsys.readouterr().out.lower()
+
+
+def test_load_cap_class_via_cli_reports_unknown(factory, capsys, tmp_path):
+    assert main(["load-classification", str(CSV)], session_factory=factory) == 0
+    cap = tmp_path / "cap.csv"
+    cap.write_text("isin,cap_class\nINE009A01021,Large\nINE000ZZ99999,Mid\n", encoding="utf-8")
+    assert main(["load-cap-class", str(cap)], session_factory=factory) == 0
+    out = capsys.readouterr().out
+    assert "set cap_class on 1 instruments" in out and "INE000ZZ99999" in out
+    with factory() as s:
+        assert s.scalars(select(Instrument.cap_class).where(Instrument.isin == "INE009A01021")).one() == "Large"

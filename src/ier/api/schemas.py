@@ -224,6 +224,7 @@ class StockItem(BaseModel):
     bse_code: str | None
     sector: str | None
     industry: str | None
+    cap_class: str | None = None
     long_term_score: float | None
     short_term_score: float | None
     confidence: str | None

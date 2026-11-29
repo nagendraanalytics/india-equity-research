@@ -56,3 +56,32 @@ Existing companies get algorithm scores on their next run. Keep `blend_weight: 0
   ```
   Files already on the server are overwritten with identical copies; the watcher then queues the changed companies.
   The command prints `blocked` if NSE refuses your home connection too; then place the PDFs by hand.
+
+## Hand-downloaded annual reports from NSE
+NSE names its files like `AR_29588_DABUR_2025_2026_A_28311115_06072026183341.pdf`, which the pipeline ignores. Put them in
+`data\filings\<ISIN>\` and rename them with (dry run first, then `--apply`; needs only Python, no packages):
+```
+set PYTHONPATH=src
+python -m ier.tools.normalize_filings --root C:\projects\ier-clean\data\filings
+python -m ier.tools.normalize_filings --root C:\projects\ier-clean\data\filings --apply
+```
+They become `annual_report__FY2026__2026-07-06.pdf` (FY = the second year in the NSE name, date = the filing date in it).
+
+## Loading all companies of IT, Healthcare (Pharma) and FMCG, and market-cap classes
+
+Migration 0013 adds `instruments.cap_class` (Large / Mid / Small). It applies on its own when the new
+image starts (the API runs `alembic upgrade head`); if it does not, run it by hand.
+
+1. **Company lists from NSE (UNVERIFIED file names; check NSE terms of use).** On the server, or on any
+   machine that can reach `nsearchives.nseindia.com`:
+   `python -m ier.tools.index_lists --out classification_nifty.csv`
+   It writes the Nifty IT, Nifty Pharma and Nifty FMCG constituents under our sector names
+   (Pharma goes into the existing Healthcare sector). If NSE blocks it, download the three CSVs by hand
+   and pass them with `--from-file it=it.csv --from-file pharma=pharma.csv --from-file fmcg=fmcg.csv`.
+2. `python -m ier.runtime load-classification classification_nifty.csv` (existing industries are kept).
+3. New companies still need `listing_date` and `avg_daily_value` before `seed`/`plan` will include them
+   (see the universe filter). Until that is computed automatically, set them by SQL as for FMCG.
+4. `python -m ier.runtime seed "<macro sector>"` then `plan "<macro sector>"` for each sector.
+5. **Market cap:** save AMFI's half-yearly "Categorization of Stocks" list as CSV (ISIN and
+   Categorization columns) and run `python -m ier.runtime load-cap-class amfi.csv`. It prints any ISIN
+   it does not know. Companies missing from the list show "Unclassified" on the dashboard.

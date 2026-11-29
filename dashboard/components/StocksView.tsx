@@ -15,13 +15,25 @@ const COLUMNS: Array<{ key: string; label: string }> = [
 
 export function StocksView({ sector, industry }: { sector?: string; industry?: string }) {
   const [sort, setSort] = useState("name");
-  const res = useApi<StocksResponse>("/stocks", { sector, industry, sort });
+  const [cap, setCap] = useState("");
+  const res = useApi<StocksResponse>("/stocks", { sector, industry, cap, sort });
   const toggle = (key: string) => setSort(sort === key ? `-${key}` : key);
   const arrow = (key: string) => (sort === key ? " ▲" : sort === `-${key}` ? " ▼" : "");
   return (
     <section>
       <h1>Stocks{sector ? ` · ${sector}` : ""}{industry ? ` · ${industry}` : ""}</h1>
       <p><Link href="/sectors">Back to sectors</Link></p>
+      <p>
+        <label>Market cap{" "}
+          <select value={cap} onChange={(e) => setCap(e.target.value)}>
+            <option value="">All</option>
+            <option value="Large">Large</option>
+            <option value="Mid">Mid</option>
+            <option value="Small">Small</option>
+            <option value="unclassified">Unclassified</option>
+          </select>
+        </label>
+      </p>
       {res.state === "loading" ? <Loading what="stocks" /> : null}
       {res.state === "error" ? <ErrorBox message={res.message} /> : null}
       {res.state === "ok" ? (
@@ -34,7 +46,7 @@ export function StocksView({ sector, industry }: { sector?: string; industry?: s
                   {COLUMNS.map((c) => (
                     <th key={c.key}><button type="button" className="link" aria-label={`Sort by ${c.label}`} onClick={() => toggle(c.key)}>{c.label}{arrow(c.key)}</button></th>
                   ))}
-                  <th>Confidence</th><th>Rating</th>
+                  <th>Market cap</th><th>Confidence</th><th>Rating</th>
                 </tr>
               </thead>
               <tbody>
@@ -44,6 +56,7 @@ export function StocksView({ sector, industry }: { sector?: string; industry?: s
                     <td>{s.sector ?? "—"}</td><td>{s.industry ?? "—"}</td>
                     <td>{fmt(s.long_term_score)}</td><td>{fmt(s.short_term_score)}</td>
                     <td><Freshness as_of={s.as_of} age_days={s.age_days} stale={s.stale} /></td>
+                    <td data-testid="cap">{s.cap_class ?? "Unclassified"}</td>
                     <td>{s.confidence ?? "—"}</td>
                     <td><RatingBadge rating={s.rating} />{s.rating ? <div className="label-row">{s.label}</div> : null}</td>
                   </tr>

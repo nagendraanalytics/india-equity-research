@@ -1,6 +1,7 @@
 """`python -m ier.runtime`: the operator's launcher for the autonomous runtime.
 
     python -m ier.runtime load-classification path/to/classification.csv
+    python -m ier.runtime load-cap-class path/to/cap_class.csv
     python -m ier.runtime seed "Information Technology"
     python -m ier.runtime plan "Information Technology" [--run-id ID]
     python -m ier.runtime workers [--sector N] [--industry N] [--company N] [--drain] [--timeout S]
@@ -236,6 +237,8 @@ def _parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="command", required=True)
     lc = sub.add_parser("load-classification", help="load the NSE/BSE classification CSV")
     lc.add_argument("csv", type=Path)
+    lcc = sub.add_parser("load-cap-class", help="load Large/Mid/Small classes (isin,cap_class or AMFI CSV)")
+    lcc.add_argument("csv", type=Path)
     sd = sub.add_parser("seed", help="create the agent tree for one macro sector")
     sd.add_argument("macro_sector")
     pl = sub.add_parser("plan", help="enqueue one run over the seeded agent tree")
@@ -282,6 +285,14 @@ def main(argv: list[str] | None = None, *, session_factory: Callable[[], Session
             n = load_classification(args.csv, s)
             s.commit()
         print(f"loaded {n} instruments from {args.csv}")
+    elif args.command == "load-cap-class":
+        from ier.taxonomy.cap_class import load_cap_class
+        with factory() as s:
+            res = load_cap_class(args.csv, s)
+            s.commit()
+        print(f"set cap_class on {res.updated} instruments from {args.csv}")
+        if res.unknown_isins:
+            print(f"not in the database ({len(res.unknown_isins)}): {', '.join(res.unknown_isins)}")
     elif args.command == "seed":
         from ier.runtime.events import seed_agents
         with factory() as s:
