@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { OverviewView } from "../components/OverviewView";
@@ -122,3 +122,29 @@ describe("overview market board", () => {
     expect(within(board).getAllByTestId("board-li")[0].textContent).toContain("Alpha Ltd");
   });
 });
+
+describe("overview market index", () => {
+  const points = Array.from({ length: 80 }, (_, i) => ({ day: new Date(Date.UTC(2026, 8, 1 + i)).toISOString().slice(0, 10), value: 100 + i }));
+  const INDEX = { cap: "all", series: "ier_market_all", note: "Research view: equal-weighted average.", points };
+
+  it("draws the equal-weighted index, follows the market cap pills and the range pills", async () => {
+    const { log } = installFetch({ "GET /stocks": MORE, "GET /sectors": SECTORS, "GET /market/index": INDEX });
+    render(<OverviewView />);
+    const board = await screen.findByTestId("market-board");
+    expect(await within(board).findByRole("img", { name: "Market index" })).toBeTruthy();
+    expect(within(board).getByTestId("index-change").textContent).toContain("+79.0%");     // whole series, 100 -> 179
+    fireEvent.click(within(board).getByRole("button", { name: "1M" }));
+    expect(within(board).getByTestId("index-change").textContent).toContain("+13.3%");     // last 22 points: 158 -> 179
+    fireEvent.click(within(screen.getByRole("group", { name: "Filter by market cap" })).getByRole("button", { name: "Mid" }));
+    await waitFor(() => expect(log).toContain("GET /market/index?cap=Mid"));
+    expect(within(board).getByText("Research view: equal-weighted average.")).toBeTruthy();
+  });
+
+  it("explains when the index is not built yet", async () => {
+    installFetch({ "GET /stocks": MORE, "GET /sectors": SECTORS, "GET /market/index": { cap: "all", series: "x", note: "n", points: [] } });
+    render(<OverviewView />);
+    const board = await screen.findByTestId("market-board");
+    expect(await within(board).findByText(/index is not available yet/i)).toBeTruthy();
+  });
+});
+

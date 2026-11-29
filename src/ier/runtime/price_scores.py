@@ -16,7 +16,8 @@ from ier.algos.config import load_algo_config
 from ier.algos.runner import run_algorithms
 from ier.algos.series import load_index_bars, load_price_bars
 from ier.algos.store import peer_momentum, save_results
-from ier.db.models import Instrument
+from ier.db.models import Instrument, SeriesPoint
+from ier.universe.market_index import equal_weight_index
 
 
 @dataclass
@@ -32,6 +33,7 @@ def score_all(session: Session, local_dir: str, macro_sector: str | None = None,
     if macro_sector:
         stmt = stmt.where(Instrument.macro_sector == macro_sector)
     scored = missing = 0
+    groups: dict[str, list] = {}
     run_id = f"price-scores-{(today or date.today()).isoformat()}"
     peers: dict[str, dict] = {}
     for inst in session.scalars(stmt).all():
@@ -53,5 +55,21 @@ def score_all(session: Session, local_dir: str, macro_sector: str | None = None,
         inst.last_close, inst.price_asof = last.close, last.day
         inst.chg_1d_pct = (last.close / bars[-2].close - 1) * 100 if len(bars) >= 2 else None
         inst.chg_1m_pct = (last.close / bars[-22].close - 1) * 100 if len(bars) >= 22 else None
+        groups.setdefault("all", []).append(bars)
+        if inst.cap_class:
+            groups.setdefault(inst.cap_class.lower(), []).append(bars)
         scored += 1
+    for name, members in groups.items():
+        _store_index(session, f"ier_market_{name}", equal_weight_index(members, days=INDEX_DAYS))
     return PriceScoreResult(scored=scored, no_prices=missing)
+
+
+INDEX_DAYS = 260
+INDEX_SOURCE = "ier-equal-weight"
+
+
+def _store_index(session: Session, series_id: str, points: list) -> None:
+    session.query(SeriesPoint).filter(SeriesPoint.series_id == series_id).delete()
+    for day, value in points:
+        session.add(SeriesPoint(series_id=series_id, day=day, value=round(value, 4), source_id=INDEX_SOURCE))
+    session.flush()

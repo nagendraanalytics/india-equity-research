@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useId, useState } from "react";
 
 import { CAP_COLS, STRONG_AT, WEAK_AT, breadth, capLabel, gainersLosers, pct, sectorCapMatrix, strongestWeakest } from "../lib/market";
-import type { StockItem } from "../lib/types";
+import { useApi } from "../lib/useApi";
+import type { MarketIndexResponse, StockItem } from "../lib/types";
 import { Heatmap } from "./charts2";
 
 const PALETTE = ["#8b5cf6", "#f0a23a", "#101a3d", "#2fb67c", "#e0575b", "#3b82f6"];
@@ -51,6 +52,61 @@ export function AreaChart({ values, title }: { values: number[]; title: string }
   );
 }
 
+const RANGES: Array<[string, string, number]> = [["1M", "1M", 22], ["3M", "3M", 66], ["6M", "6M", 132], ["1Y", "1Y", 260]];
+
+/** Line chart of the equal-weighted market index for the chosen market-cap class and range. */
+export function IndexCard({ cap }: { cap: string }) {
+  const [range, setRange] = useState("1Y");
+  const res = useApi<MarketIndexResponse>("/market/index", { cap: cap === "unclassified" ? "all" : cap || "all" });
+  const gid = useId().replace(/:/g, "");
+  const body = () => {
+    if (res.state === "loading") return <p className="sb-sub">Loading the market index…</p>;
+    if (res.state === "error" || res.data.points.length < 2)
+      return <p className="sb-sub">The market index is not available yet. It is built from price history by the nightly price scoring.</p>;
+    const n = RANGES.find((r) => r[0] === range)?.[2] ?? 260;
+    const pts = res.data.points.slice(-n);
+    const base = pts[0].value;
+    const vals = pts.map((p) => (p.value / base) * 100);
+    const W = 640, H = 230, padL = 38, padR = 10, top = 14, bottom = 28;
+    const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
+    const x = (i: number) => padL + (i * (W - padL - padR)) / (vals.length - 1);
+    const y = (v: number) => top + (1 - (v - lo) / span) * (H - top - bottom);
+    const line = vals.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+    const change = vals[vals.length - 1] - 100;
+    const up = change >= 0;
+    const ticks = [0, Math.floor((vals.length - 1) / 2), vals.length - 1];
+    return (
+      <>
+        <p className="sb-index-head"><b data-testid="index-change" className={up ? "sb-up" : "sb-down"}>{pct(change)}</b>
+          <span className="sb-sub"> over the range · now {pts[pts.length - 1].value.toFixed(1)} (starts at 100 when the series began)</span></p>
+        <figure className="sb-chart">
+          <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Market index">
+            <defs><linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={up ? "#2fb67c" : "#e0575b"} stopOpacity="0.25" /><stop offset="100%" stopColor={up ? "#2fb67c" : "#e0575b"} stopOpacity="0.02" />
+            </linearGradient></defs>
+            {[0, 0.5, 1].map((f) => <g key={f}><line x1={padL} x2={W - padR} y1={top + f * (H - top - bottom)} y2={top + f * (H - top - bottom)} stroke="#ece8f6" strokeDasharray="4 4" />
+              <text x={padL - 6} y={top + f * (H - top - bottom) + 3} textAnchor="end" fontSize="10" fill="#8a90a6">{(hi - f * span).toFixed(0)}</text></g>)}
+            <path d={`${line} L${x(vals.length - 1)},${H - bottom} L${x(0)},${H - bottom} Z`} fill={`url(#${gid})`} />
+            <path d={line} fill="none" stroke={up ? "#1f9d68" : "#d8484d"} strokeWidth="2.2" />
+            <circle cx={x(vals.length - 1)} cy={y(vals[vals.length - 1])} r="4.5" fill="#101a3d"><title>{`${pts[pts.length - 1].day}: ${pts[pts.length - 1].value.toFixed(1)}`}</title></circle>
+            {ticks.map((i) => <text key={i} x={x(i)} y={H - 8} textAnchor={i === 0 ? "start" : i === vals.length - 1 ? "end" : "middle"} fontSize="10" fill="#8a90a6">{pts[i].day}</text>)}
+          </svg>
+        </figure>
+        <p className="sb-sub">{res.data.note}</p>
+      </>
+    );
+  };
+  return (
+    <div className="sb-card">
+      <div className="sb-card-head">
+        <div><h3>Market index</h3><p className="sb-sub">Equal-weighted, {cap && cap !== "unclassified" ? `${cap} caps` : "all companies"}</p></div>
+        <Tabs label="Index range" value={range} onChange={setRange} options={RANGES.map((r) => [r[0], r[1]] as [string, string])} />
+      </div>
+      {body()}
+    </div>
+  );
+}
+
 function Tabs<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: Array<[T, string]>; label: string }) {
   return (
     <div className="sb-tabs" role="group" aria-label={label}>
@@ -92,9 +148,13 @@ export function MarketBoard({ rows, cap, setCap }: { rows: StockItem[]; cap: str
             <div className="sb-kpi sb-navy"><span>Weak price score ({WEAK_AT} or less)</span><b>{b.weak}</b></div>
           </div>
           <div className="sb-card">
+            <div className="sb-card-head"><h3>Show</h3>
+              <Tabs label="Filter by market cap" value={cap} onChange={setCap} options={[["", "All"], ["Large", "Large"], ["Mid", "Mid"], ["Small", "Small"]]} /></div>
+          </div>
+          <IndexCard cap={cap} />
+          <div className="sb-card">
             <div className="sb-card-head">
               <div><h3>Price strength spread</h3><p className="sb-sub">{scored.length} of {rows.length} companies scored · long-term price score, 0-100</p></div>
-              <Tabs label="Filter by market cap" value={cap} onChange={setCap} options={[["", "All"], ["Large", "Large"], ["Mid", "Mid"], ["Small", "Small"]]} />
             </div>
             <AreaChart values={buckets} title="Price score distribution" />
           </div>

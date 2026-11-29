@@ -58,3 +58,21 @@ def test_change_is_missing_with_a_single_bar(session, tmp_path):
     price_scores.score_all(session, str(tmp_path))
     i = session.scalars(select(Instrument).where(Instrument.isin == TCS)).one()
     assert i.last_close is not None and i.chg_1d_pct is None and i.chg_1m_pct is None
+
+
+def test_scoring_writes_equal_weight_market_index_series(session, tmp_path):
+    from ier.db.models import SeriesPoint
+    load_classification(SAMPLE, session)
+    _prices(tmp_path, TCS)
+    _prices(tmp_path, INFY)
+    session.scalars(select(Instrument).where(Instrument.isin == TCS)).one().cap_class = "Large"
+    session.scalars(select(Instrument).where(Instrument.isin == INFY)).one().cap_class = "Mid"
+    session.flush()
+    price_scores.score_all(session, str(tmp_path))
+    ids = {r for r in session.scalars(select(SeriesPoint.series_id).distinct())}
+    assert {"ier_market_all", "ier_market_large", "ier_market_mid"} <= ids and "ier_market_small" not in ids
+    first = session.scalars(select(SeriesPoint.value).where(SeriesPoint.series_id == "ier_market_all")
+                            .order_by(SeriesPoint.day)).first()
+    assert first == 100.0
+    price_scores.score_all(session, str(tmp_path))          # repeat is idempotent
+    assert session.scalars(select(SeriesPoint).where(SeriesPoint.series_id == "ier_market_all")).all().__len__() <= 260

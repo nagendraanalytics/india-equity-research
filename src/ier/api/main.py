@@ -52,7 +52,7 @@ from ier.algos.store import latest_composite, latest_composites, latest_results,
 from ier.api import schemas as S
 from ier.tools.exchange_filings import load_config as load_filings_config
 from ier.db.models import (Agent, AgentEvent, AlgoScore, Chunk, EvidenceLink, Fact, Instrument, Job, RunLog,
-                           Scorecard, Signal, Source)
+                           Scorecard, SeriesPoint, Signal, Source)
 from ier.runtime.events import AgentNode, tree
 from ier.runtime.queue import QUEUED, tier_names, tier_number
 from ier.runtime.triggers import MANUAL, on_manual
@@ -550,6 +550,17 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
             have = sorted((i for i in items if i[key] is not None), key=lambda i: i[key], reverse=desc)
             items = have + [i for i in items if i[key] is None]
         return {"items": items, **meta(len(items))}
+
+    @app.get("/market/index", response_model=S.MarketIndexOut)
+    def market_index(cap: str = Query("all"), s: Session = Depends(db)):
+        if cap not in ("all", "Large", "Mid", "Small"):
+            raise HTTPException(422, f"unknown cap {cap!r}; expected one of ['all', 'Large', 'Mid', 'Small']")
+        sid = f"ier_market_{cap.lower()}"
+        rows = s.execute(select(SeriesPoint.day, SeriesPoint.value).where(SeriesPoint.series_id == sid)
+                         .order_by(SeriesPoint.day)).all()
+        return {"cap": cap, "series": sid, "points": [{"day": d, "value": v} for d, v in rows],
+                "note": "Research view: equal-weighted average of the loaded companies' daily price moves, "
+                        "starting at 100. Not a published index."}
 
     @app.get("/stocks/{isin}", response_model=S.StockDetail)
     def stock(isin: str, s: Session = Depends(db)):

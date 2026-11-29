@@ -86,7 +86,7 @@ export function OverviewView() {
           {[...RATINGS, "no rating"].map((n) => <option key={n} value={n}>{n}</option>)}
         </select></label>
       </div>
-      {rows.length > 0 ? <MarketBoard rows={rows} cap={cap} setCap={setCap} /> : null}
+      <MarketBoard rows={rows} cap={cap} setCap={setCap} />
       <h2 className="sb-after">Full analysis and ratings</h2>
       <p className="label-banner">{stocks.data.items[0]?.label ?? "research signal — not an order or investment advice"}</p>
       <p className="note">

@@ -141,3 +141,5 @@ export type SectorAlgoItem = { isin: string; name: string; as_of: string | null;
 export type SectorAlgos = { macro_sector: string; items: SectorAlgoItem[]; count: number; label: string };
 export type UniverseItem = { isin: string; name: string; macro_sector: string | null; score: number | null; value: number | null; reason: string; as_of: string };
 export type AlgoUniverse = { algo: AlgoInfo; items: UniverseItem[]; count: number; label: string };
+
+export interface MarketIndexResponse { cap: string; series: string; note: string; points: Array<{ day: string; value: number }> }

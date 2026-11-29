@@ -271,6 +271,18 @@ class HistoryOut(_ListMeta):
     label: str = SIGNAL_LABEL
 
 
+class IndexPoint(BaseModel):
+    day: date
+    value: float
+
+
+class MarketIndexOut(BaseModel):
+    cap: str
+    series: str
+    note: str
+    points: list[IndexPoint]
+
+
 class StocksOut(_ListMeta):
     items: list[StockItem]
 
