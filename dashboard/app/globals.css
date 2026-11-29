@@ -241,21 +241,28 @@ td small.muted { margin-left:4px; }
 .sb-after { margin-top:8px; }
 .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 
-/* Overview lower section: same night-desk look as the board above. Scoped to .ov so other pages are unchanged. */
-.ov { --cy:#22e1ff; --vi:#8b6cff; --glass:rgba(14,20,40,.72); --edge:rgba(120,150,230,.16); }
-.ov .filters { background:var(--glass); border:1px solid var(--edge); border-radius:16px; padding:10px 14px; backdrop-filter:blur(6px); }
-.ov .filters input, .ov .filters select { background:rgba(255,255,255,.05); border-color:var(--edge); }
-.ov .filters input:focus, .ov .filters select:focus { border-color:var(--cy); box-shadow:0 0 0 3px rgba(34,225,255,.15); outline:none; }
-.ov h2.sb-after { font-size:20px; margin:30px 0 4px; letter-spacing:-.02em; color:#fff; }
+/* Night-desk look for every page: glass panels, neon numbers, dark tables. */
+.shell > main { --cy:#22e1ff; --vi:#8b6cff; --glass:rgba(14,20,40,.72); --edge:rgba(120,150,230,.16); }
+.shell > main .filters { background:var(--glass); border:1px solid var(--edge); border-radius:16px; padding:10px 14px; backdrop-filter:blur(6px); }
+.shell > main .filters input, .shell > main .filters select { background:rgba(255,255,255,.05); border-color:var(--edge); }
+.shell > main .filters input:focus, .shell > main .filters select:focus { border-color:var(--cy); box-shadow:0 0 0 3px rgba(34,225,255,.15); outline:none; }
+.shell > main h2.sb-after { font-size:20px; margin:30px 0 4px; letter-spacing:-.02em; color:#fff; }
 .ov-help { color:var(--muted); font-size:13px; max-width:70ch; margin:0 0 12px; }
-.ov .label-banner { border-radius:12px; }
-.ov .panel, .ov .tile, .ov .stance, .ov table { background:var(--glass); border-color:var(--edge); box-shadow:0 10px 30px rgba(0,0,0,.3); }
-.ov .tile b { font-family:var(--mono); color:var(--cy); text-shadow:0 0 16px rgba(34,225,255,.4); }
-.ov .stance { border-top-width:2px; } .ov .stance.on { box-shadow:0 0 18px color-mix(in srgb,var(--c) 40%,transparent); }
-.ov .stance-n { font-family:var(--mono); text-shadow:0 0 14px color-mix(in srgb,var(--c) 50%,transparent); }
-.ov th { background:rgba(255,255,255,.04); } .ov tbody tr:hover { background:rgba(34,225,255,.06); }
-.ov .panel h2 { color:#fff; }
+.shell > main .label-banner { border-radius:12px; }
+.shell > main .panel, .shell > main .tile, .shell > main .stance, .shell > main table { background:var(--glass); border-color:var(--edge); box-shadow:0 10px 30px rgba(0,0,0,.3); }
+.shell > main .tile b { font-family:var(--mono); color:var(--cy); text-shadow:0 0 16px rgba(34,225,255,.4); }
+.shell > main .stance { border-top-width:2px; } .shell > main .stance.on { box-shadow:0 0 18px color-mix(in srgb,var(--c) 40%,transparent); }
+.shell > main .stance-n { font-family:var(--mono); text-shadow:0 0 14px color-mix(in srgb,var(--c) 50%,transparent); }
+.shell > main th { background:rgba(255,255,255,.04); } .shell > main tbody tr:hover { background:rgba(34,225,255,.06); }
+.shell > main .panel h2 { color:#fff; }
 
+.shell > main h1 { font-size:24px; letter-spacing:-.03em; color:#fff; margin:0 0 12px; }
+.shell > main .card, .shell > main .focus, .shell > main .strip, .shell > main .evidence li, .shell > main pre, .shell > main .empty { background:var(--glass); border-color:var(--edge); }
+.shell > main .card { box-shadow:0 10px 30px rgba(0,0,0,.3); }
+.shell > main .btn { border-color:var(--cy); color:var(--cy); } .shell > main .btn:hover:not(:disabled) { box-shadow:0 0 14px rgba(34,225,255,.25); }
+.shell > main table { border-radius:14px; } .shell > main th { color:var(--muted); font-size:12.5px; }
+.shell > main .tile span, .shell > main .stance-sub { color:var(--muted); }
+body { background:radial-gradient(1000px 500px at 85% -10%,rgba(139,108,255,.10),transparent 60%),radial-gradient(800px 400px at 0% 100%,rgba(34,225,255,.07),transparent 60%),#05070f; }
 /* App shell: fixed sidebar + one-screen content. Page scrolling only happens inside long pages' own area. */
 html, body { height:100%; }
 .shell { display:grid; grid-template-columns:248px minmax(0,1fr); height:100dvh; overflow:hidden; }
