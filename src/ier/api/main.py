@@ -162,7 +162,7 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
     app = FastAPI(title="India equity research API (read-only, local use only)")
     app.state.session_factory = session_factory
     app.add_middleware(CORSMiddleware, allow_origins=[DASHBOARD_ORIGIN], allow_methods=["GET", "POST", "PUT", "DELETE"],
-                       allow_headers=["Last-Event-ID", "Content-Type", "Authorization"])
+                       allow_headers=["Last-Event-ID", "Content-Type", "Authorization", "X-IER-Token"])
 
     def db():
         s = session_factory()
@@ -577,13 +577,18 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
         s.commit()
         return {"token": raw, "user": {"id": user.id, "email": user.email}}
 
-    def bearer_token(authorization: str | None) -> str | None:
+    def bearer_token(authorization: str | None, ier_token: str | None = None) -> str | None:
+        """The dashboard sends X-IER-Token because the web front door's own login owns the
+        Authorization header; a Bearer header still works for scripts."""
+        if ier_token and ier_token.strip():
+            return ier_token.strip()
         if authorization and authorization.lower().startswith("bearer "):
             return authorization[7:].strip() or None
         return None
 
-    def current_user(authorization: str | None = Header(default=None), s: Session = Depends(db)) -> User:
-        raw = bearer_token(authorization)
+    def current_user(authorization: str | None = Header(default=None),
+                     x_ier_token: str | None = Header(default=None), s: Session = Depends(db)) -> User:
+        raw = bearer_token(authorization, x_ier_token)
         user = None
         if raw:
             user = s.scalar(select(User).join(AuthToken, AuthToken.user_id == User.id)
@@ -613,8 +618,9 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
         return open_session(s, user)
 
     @app.post("/auth/logout", response_model=S.OkOut)
-    def logout(authorization: str | None = Header(default=None), s: Session = Depends(db)):
-        raw = bearer_token(authorization)
+    def logout(authorization: str | None = Header(default=None),
+               x_ier_token: str | None = Header(default=None), s: Session = Depends(db)):
+        raw = bearer_token(authorization, x_ier_token)
         if raw:
             s.query(AuthToken).filter(AuthToken.token_hash == A.token_hash(raw)).delete()
             s.commit()

@@ -67,3 +67,11 @@ def test_passwords_are_stored_hashed(client, factory):
     signup(client)
     stored = commit(factory, lambda s: s.query(User).one().password_hash)
     assert PW not in stored and stored.startswith("scrypt$")
+
+
+def test_token_also_works_in_its_own_header_so_the_proxy_login_keeps_authorization(client, factory):
+    t = signup(client).json()["token"]
+    r = client.get("/auth/me", headers={"X-IER-Token": t, "Authorization": "Basic dXNlcjpwYXNz"})
+    assert r.status_code == 200 and r.json()["email"] == "a@example.com"
+    assert client.post("/auth/logout", headers={"X-IER-Token": t}).status_code == 200
+    assert client.get("/auth/me", headers={"X-IER-Token": t}).status_code == 401

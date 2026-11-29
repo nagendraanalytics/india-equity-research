@@ -18,6 +18,17 @@ export function WatchlistView() {
   const res = useApi<WatchlistResponse>("/watchlist", { r: String(tick) });
   const [error, setError] = useState<string | null>(null);
   if (res.state === "loading") return <Loading what="your watchlist" />;
+  if (res.state === "error" && res.status === 401) {
+    return (
+      <section className="wl-page sb">
+        <div className="sb-card">
+          <h3>Log in to see your watchlist</h3>
+          <p className="sb-sub">Your watchlist is saved to your account.</p>
+          <p><Link href="/login">Log in or create an account</Link></p>
+        </div>
+      </section>
+    );
+  }
   if (res.state === "error") return <ErrorBox message={res.message} />;
   const items = res.data.items;
   const changed = items.filter((i) => i.change !== "unchanged");

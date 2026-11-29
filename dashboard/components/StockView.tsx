@@ -25,6 +25,7 @@ function FollowButton({ isin }: { isin: string }) {
   const [tick, setTick] = useState(0);
   const [busy, setBusy] = useState(false);
   const wl = useApi<WatchlistResponse>("/watchlist", { r: String(tick) });
+  if (wl.state === "error" && wl.status === 401) return <Link href="/login" className="wl-follow">Log in to follow</Link>;
   if (wl.state !== "ok") return null;
   const following = wl.data.items.some((i) => i.isin === isin);
   const toggle = async () => {

@@ -395,3 +395,8 @@ html, body { height:100%; }
 .ln-list { margin:8px 0 0; display:grid; gap:12px; } .ln-list dt { font-weight:700; color:var(--cy); } .ln-list dd { margin:2px 0 0; line-height:1.45; }
 .ln-not { margin:8px 0 0; padding-left:20px; display:grid; gap:8px; line-height:1.45; }
 .dc-page { margin:0; } .dc-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px; align-items:start; }
+.lg-page { margin:0; } .lg-form { display:grid; gap:12px; max-width:380px; } .lg-form label { display:grid; gap:4px; font-size:13px; color:var(--mut); }
+.lg-form input { background:rgba(255,255,255,.04); color:inherit; border:1px solid var(--ln); border-radius:8px; padding:10px 12px; font:inherit; font-size:15px; }
+.lg-form input:focus { outline:2px solid var(--cy); outline-offset:1px; } .lg-switch { background:none; border:0; color:var(--cy); cursor:pointer; font:inherit; padding:0; text-decoration:underline; }
+.side-account { margin-top:auto; padding:8px 0; } .side-account .side-link { background:none; border:0; width:100%; text-align:left; cursor:pointer; font:inherit; }
+a.wl-follow { text-decoration:none; display:inline-block; }

@@ -1,7 +1,10 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+import { apiPost } from "../lib/api";
+import { AUTH_EVENT, clearToken, getToken } from "../lib/auth";
 
 import { FAMILIES } from "../lib/algos";
 
@@ -37,6 +40,17 @@ export function Nav() {
   const [adminOpen, setAdminOpen] = useState(onAdmin);
   const showAdmin = adminOpen || onAdmin;
   const close = () => setOpen(false);
+  const [signedIn, setSignedIn] = useState(false);
+  useEffect(() => {
+    const sync = () => setSignedIn(getToken() !== null);
+    sync();
+    window.addEventListener(AUTH_EVENT, sync);
+    return () => window.removeEventListener(AUTH_EVENT, sync);
+  }, []);
+  const logout = async () => {
+    try { await apiPost("/auth/logout"); } catch { /* the token is dropped here either way */ }
+    clearToken();
+  };
   const renderGroup = (g: Group) => (
           <div className="side-group" key={g.title}>
             {g.title ? <p className="side-title">{g.title}</p> : null}
@@ -73,6 +87,11 @@ export function Nav() {
           {showAdmin ? renderGroup({ ...ADMIN, title: "" }) : null}
         </div>
       </nav>
+      <div className="side-account">
+        {signedIn
+          ? <button type="button" className="side-link" onClick={logout}>Log out</button>
+          : <Link href="/login" onClick={close} className="side-link">Log in</Link>}
+      </div>
       <p className="side-foot note">Research tool for personal use. Not investment advice.</p>
     </aside>
   );
