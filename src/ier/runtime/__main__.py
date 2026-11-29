@@ -250,6 +250,7 @@ def _parser() -> argparse.ArgumentParser:
     ps = sub.add_parser("price-scores", help="score every company from its price file (no LLM, no filings)")
     ps.add_argument("--sector", default=None, help="one macro sector (default: all)")
     ps.add_argument("--local-dir", default=None, help="folder holding <ISIN>/prices__nse__*.csv (default: config local_dir)")
+    sub.add_parser("send-digest", help="WhatsApp each opted-in person what changed on their watchlist (once a day)")
     sd = sub.add_parser("seed", help="create the agent tree for one macro sector")
     sd.add_argument("macro_sector")
     pl = sub.add_parser("plan", help="enqueue one run over the seeded agent tree")
@@ -343,6 +344,12 @@ def main(argv: list[str] | None = None, *, session_factory: Callable[[], Session
             res = price_scores.score_all(s, local_dir, args.sector)
             s.commit()
         print(f"scored {res.scored} companies from prices; {res.no_prices} have no price file")
+    elif args.command == "send-digest":
+        from ier import digest
+        send = digest.sender_from_env()
+        if send is None:
+            sys.exit("WhatsApp is not configured (set IER_WHATSAPP_TOKEN and IER_WHATSAPP_PHONE_ID); nothing sent")
+        print("digest:", digest.run(factory, send))
     elif args.command == "seed":
         from ier.runtime.events import seed_agents
         with factory() as s:

@@ -12,6 +12,7 @@ resources:
   - cap-class-load.yaml
   - broad-universe-load.yaml
   - price-scores.yaml
+  - send-digest.yaml
   - dashboard.yaml
   - caddy.yaml
 # The release workflow rewrites these tags to the commit it just built (see .github/workflows/release.yml).

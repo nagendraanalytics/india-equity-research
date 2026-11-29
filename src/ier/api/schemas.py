@@ -260,6 +260,13 @@ class Credentials(BaseModel):
 class UserOut(BaseModel):
     id: int
     email: str
+    whatsapp_number: str | None = None
+    digest_opt_in: bool = False
+
+
+class WhatsAppSettings(BaseModel):
+    number: str = ""
+    opt_in: bool = False
 
 
 class SessionOut(BaseModel):

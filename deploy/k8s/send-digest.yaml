@@ -1,0 +1,37 @@
+# WhatsApp watchlist summary (python -m ier.runtime send-digest): once a day, Tuesday to Saturday at 08:00 IST
+# (02:30 UTC), after the weekday evening price scoring. Sends only to people who opted in on the Account page,
+# and only when something on their list changed. Until IER_WHATSAPP_TOKEN and IER_WHATSAPP_PHONE_ID exist in
+# ier-secrets (deploy/create-secrets.sh) the command exits with a message and sends nothing.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: send-digest
+spec:
+  schedule: "30 2 * * 2-6"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        spec:
+          restartPolicy: Never
+          imagePullSecrets:
+            - name: ghcr-pull
+          securityContext:
+            runAsUser: 65534
+            runAsGroup: 65534
+          containers:
+            - name: send-digest
+              image: ghcr.io/nagendraanalytics/ier-api
+              command: ["python", "-m", "ier.runtime", "send-digest"]
+              env:
+                - name: HOME
+                  value: /tmp
+              envFrom:
+                - secretRef:
+                    name: ier-secrets
+              resources:
+                requests: {memory: 128Mi, cpu: 50m}
+                limits: {memory: 256Mi}

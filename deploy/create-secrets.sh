@@ -17,6 +17,8 @@ ask GROQ     "Groq API key"
 ask KITE_KEY "Kite API key (Enter to skip)" optional
 ask KITE_SEC "Kite API secret (Enter to skip)" optional
 ask FRED     "FRED API key (Enter to skip)" optional
+ask WA_TOKEN "WhatsApp Cloud API access token (Enter to skip)" optional
+ask WA_PHONE "WhatsApp phone number ID (Enter to skip)" optional
 
 kubectl -n ier create secret generic ier-secrets \
   --from-literal=POSTGRES_PASSWORD="$PGPASS" \
@@ -25,6 +27,8 @@ kubectl -n ier create secret generic ier-secrets \
   --from-literal=IER_KITE_API_KEY="$KITE_KEY" \
   --from-literal=IER_KITE_API_SECRET="$KITE_SEC" \
   --from-literal=IER_FRED_API_KEY="$FRED" \
+  --from-literal=IER_WHATSAPP_TOKEN="$WA_TOKEN" \
+  --from-literal=IER_WHATSAPP_PHONE_ID="$WA_PHONE" \
   --dry-run=client -o yaml | kubectl apply -f -
 
 echo

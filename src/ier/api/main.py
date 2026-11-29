@@ -49,6 +49,7 @@ from ier.algos.core import Ctx
 from ier.algos.runner import load_all
 from ier.algos.series import load_index_bars, load_price_bars
 from ier.algos.store import latest_composite, latest_composites, latest_results, peer_momentum
+from ier import digest as D
 from ier.api import auth as A
 from ier.api import schemas as S
 from ier.tools.exchange_filings import load_config as load_filings_config
@@ -575,7 +576,11 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
         s.add(AuthToken(user_id=user.id, token_hash=hashed,
                         expires_at=datetime.now(timezone.utc) + timedelta(days=A.TOKEN_DAYS)))
         s.commit()
-        return {"token": raw, "user": {"id": user.id, "email": user.email}}
+        return {"token": raw, "user": user_out(user)}
+
+    def user_out(user: User) -> dict:
+        return {"id": user.id, "email": user.email, "whatsapp_number": user.whatsapp_number,
+                "digest_opt_in": user.digest_opt_in}
 
     def bearer_token(authorization: str | None, ier_token: str | None = None) -> str | None:
         """The dashboard sends X-IER-Token because the web front door's own login owns the
@@ -628,9 +633,17 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
 
     @app.get("/auth/me", response_model=S.UserOut)
     def me(user: User = Depends(current_user)):
-        return {"id": user.id, "email": user.email}
+        return user_out(user)
 
-    STANCE_ORDER = {"avoid": 0, "reduce": 1, "hold": 2, "accumulate": 3}
+    @app.put("/auth/whatsapp", response_model=S.UserOut)
+    def whatsapp_settings(body: S.WhatsAppSettings, user: User = Depends(current_user), s: Session = Depends(db)):
+        digits = "".join(ch for ch in body.number if ch.isdigit())
+        if body.opt_in and not (8 <= len(digits) <= 15 and digits[0] != "0"):
+            raise HTTPException(422, "enter your WhatsApp number with the country code, for example +91 98450 12345")
+        user.whatsapp_number = digits or None
+        user.digest_opt_in = body.opt_in
+        s.commit()
+        return user_out(user)
 
     @app.get("/watchlist", response_model=S.WatchlistOut)
     def watchlist(user: User = Depends(current_user), s: Session = Depends(db)):
@@ -643,11 +656,7 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
         for r in rows:
             ratings = s.scalars(select(Signal.rating).where(Signal.instrument_id == r[0].id)
                                 .order_by(Signal.run_date.desc(), Signal.id.desc())).all()
-            now = ratings[0] if ratings else None
-            prev = next((x for x in ratings[1:] if x != now), None)
-            change = "unchanged"
-            if now in STANCE_ORDER and prev in STANCE_ORDER:
-                change = "improved" if STANCE_ORDER[now] > STANCE_ORDER[prev] else "worsened"
+            prev, change = D.change_of(list(ratings))
             items.append({**stock_item(r), "added_at": r.added_at,
                           "previous_rating": prev, "change": change})
         return {"items": items}
