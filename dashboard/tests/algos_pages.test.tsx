@@ -114,6 +114,16 @@ describe("SectorAlgos / AlgosOverview / AlgoExplainer", () => {
     expect(tradingWords(container.textContent ?? "")).toEqual([]);
   });
 
+  it("overview explains itself in plain words and lays the analyses beside the sector view", async () => {
+    installFetch(ROUTES);
+    const { container } = render(<AlgosOverview />);
+    await screen.findByRole("table", { name: /Average algorithm score by sector and family/ });
+    expect(screen.getByTestId("board-help").textContent).toMatch(/price history/i);
+    expect(container.querySelector(".al-grid .al-left .famcard")).not.toBeNull();
+    expect(container.querySelector(".al-grid .al-right")).not.toBeNull();
+    expect(tradingWords(container.textContent ?? "")).toEqual([]);
+  });
+
   it("explainer shows the definition, the placeholder band and the universe table", async () => {
     installFetch(ROUTES);
     const { container } = render(<AlgoExplainer algoId="mom_3m" />);

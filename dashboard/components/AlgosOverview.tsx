@@ -9,6 +9,7 @@ import { useApi } from "../lib/useApi";
 import type { AlgoCatalogue, SectorAlgos } from "../lib/types";
 import { Dial } from "./charts3";
 import { HBars, Histogram } from "./charts2";
+import { Help } from "./board";
 import { Empty, ErrorBox, Loading, fmt } from "./ui";
 
 type Loaded = { state: "loading" } | { state: "error"; message: string } | { state: "ok"; sectors: SectorAlgos[] };
@@ -53,10 +54,13 @@ function Sectors({ cat }: { cat: AlgoCatalogue }) {
         <div><h3>Short-term composite</h3><Histogram values={all.map((i) => i.composite?.short).filter((x): x is number => x != null)} title="Short-term composite across companies" /></div>
         <Dial title="Average agreement" value={agree === null ? null : agree * 100} />
       </div>
-      <h2>Most positive composite scores</h2>
+      <div className="al-lists">
+      <div><h2>Most positive composite scores</h2>
       <ol>{byLong.slice(0, 5).map((i) => <li key={i.isin}><Link href={`/algorithms/stock/${encodeURIComponent(i.isin)}`}>{i.name}</Link> · {i.sector} · {fmt(i.composite?.long)}</li>)}</ol>
-      <h2>Most negative composite scores</h2>
-      <ol>{[...byLong].reverse().slice(0, 5).map((i) => <li key={i.isin}><Link href={`/algorithms/stock/${encodeURIComponent(i.isin)}`}>{i.name}</Link> · {i.sector} · {fmt(i.composite?.long)}</li>)}</ol>
+      </div>
+      <div><h2>Most negative composite scores</h2>
+      <ol>{[...byLong].reverse().slice(0, 5).map((i) => <li key={i.isin}><Link href={`/algorithms/stock/${encodeURIComponent(i.isin)}`}>{i.name}</Link> · {i.sector} · {fmt(i.composite?.long)}</li>)}</ol></div>
+      </div>
       <h2>Coverage by sector</h2>
       <div style={{ maxWidth: 420 }}><HBars title="Share of algorithms with a score, by sector"
              rows={withData.map((s) => ({ label: s.macro_sector, value: Math.round(100 * (avg(s.items.map((i) => i.composite?.confidence ?? 0)) ?? 0)) }))} /></div>
@@ -72,27 +76,30 @@ export function AlgosOverview() {
   const c = cat.data;
   const fams = Array.from(new Set(c.items.map((a) => a.family)));
   return (
-    <section>
+    <section className="al-page">
       <AlgoTabs />
       <h1>Algorithms</h1>
-      <p>Algorithm weight in final scores: {pct(c.blend_weight)} ({c.blend_weight > 0 ? "on" : "off"}). Maximum allowed {pct(c.max_blend_weight)}.</p>
-      <p className="muted">Every score is a 0–100 reading from price history. Placeholder bands, not calibrated; research output, not advice.</p>
-      <h2>Analyses</h2>
-      <div className="grid3">
-        {FAMILIES.map((f) => {
-          const algos = c.items.filter((a) => a.family === f.id);
-          return (
-            <Link key={f.id} href={`/algorithms/family/${f.id}`} className="panel famcard">
-              <h3>{f.label} <small className="muted">{algos.length} algorithms</small></h3>
-              <p className="note">{f.blurb}</p>
-              <p className="note">{algos.map((a) => a.name).join(" · ")}</p>
-              <span className="btn">Open {f.label.toLowerCase()} dashboard</span>
-            </Link>
-          );
-        })}
+      <Help>Each algorithm turns price history into a 0–100 reading. They are grouped into analyses (trend, momentum, risk and more). Open an analysis for its charts, or use the sector view on the right to see which sectors lean positive or negative. Placeholder bands, not calibrated; research output, not advice.</Help>
+      <p className="muted">Algorithm weight in final scores: {pct(c.blend_weight)} ({c.blend_weight > 0 ? "on" : "off"}). Maximum allowed {pct(c.max_blend_weight)}.</p>
+      <div className="al-grid">
+        <div className="al-left">
+          <h2>Analyses</h2>
+          <div className="al-fams">
+            {FAMILIES.map((f) => {
+              const algos = c.items.filter((a) => a.family === f.id);
+              return (
+                <Link key={f.id} href={`/algorithms/family/${f.id}`} className="panel famcard">
+                  <h3>{f.label} <small className="muted">{algos.length} algorithms</small></h3>
+                  <p className="note">{f.blurb}</p>
+                  <span className="btn">Open {f.label.toLowerCase()} dashboard</span>
+                </Link>
+              );
+            })}
+          </div>
+          <p className="note">{c.items.filter((a) => a.family === "value_quality").length} fundamental algorithms (value and quality) are planned for phase 2 and need earnings data.</p>
+        </div>
+        <div className="al-right"><Sectors cat={c} /></div>
       </div>
-      <p className="note">{c.items.filter((a) => a.family === "value_quality").length} fundamental algorithms (value and quality) are planned for phase 2 and need earnings data.</p>
-      <Sectors cat={c} />
     </section>
   );
 }
