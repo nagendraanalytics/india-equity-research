@@ -90,13 +90,22 @@ describe("overview market cap and price scores", () => {
 });
 
 describe("overview market board", () => {
-  it("shows a sector by market-cap heatmap and strongest and weakest lists that follow the filters", async () => {
+  it("shows the heatmap, the score spread chart, ranking lists and tabs that follow the filters", async () => {
     installFetch({ "GET /stocks": MORE, "GET /sectors": SECTORS });
     render(<OverviewView />);
     const board = await screen.findByTestId("market-board");
     expect(within(board).getByRole("img", { name: "Average price score by sector and market cap" })).toBeTruthy();
-    expect(within(board).getByRole("img", { name: "Strongest price scores" })).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Market cap"), { target: { value: "unclassified" } });
-    expect(within(screen.getByTestId("market-board")).getAllByText("Nothing to chart.").length).toBeGreaterThanOrEqual(2);
+    expect(within(board).getByRole("img", { name: "Price score distribution" })).toBeTruthy();
+    expect(within(board).getAllByTestId("board-li").length).toBeGreaterThan(0);
+    const ranking = within(screen.getByRole("group", { name: "Ranking" }));
+    fireEvent.click(ranking.getByRole("button", { name: "Mid & small" }));
+    expect(within(screen.getByTestId("market-board")).queryAllByTestId("board-li")).toHaveLength(0);   // fixture has no Mid or Small
+    fireEvent.click(ranking.getByRole("button", { name: "Strongest" }));
+    expect(within(screen.getByTestId("market-board")).getAllByTestId("board-li").length).toBeGreaterThan(0);
+    const tbl = within(screen.getByRole("group", { name: "Overview table" }));
+    fireEvent.click(tbl.getByRole("button", { name: "Weakest" }));
+    expect(within(screen.getByTestId("market-board")).getAllByTestId("board-row").length).toBeGreaterThan(0);
+    fireEvent.click(within(screen.getByRole("group", { name: "Filter by market cap" })).getByRole("button", { name: "Large" }));
+    expect((screen.getByLabelText("Market cap") as HTMLSelectElement).value).toBe("Large");
   });
 });
