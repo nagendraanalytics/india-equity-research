@@ -77,3 +77,36 @@ def test_pre_existing_duplicate_company_agents_are_retired(session):
     jobs = cg.plan_run(s, MACRO, "r2")
     assert [j for j in jobs if j.agent_id == dup.id] == []
     assert {j.agent_id for j in on_market_event(s, a.id, "gap", 9.0, 5.0)} == {keep.id}
+
+
+def _three(s):
+    insts = []
+    for name, cap in (("A Large Ltd", "Large"), ("B Mid Ltd", "Mid"), ("C Mid Ltd", "Mid")):
+        i = _inst(s, name)
+        i.cap_class = cap
+        _source(s, i)
+        insts.append(i)
+    seed_agents(s, MACRO)
+    s.flush()
+    return insts
+
+
+def _planned(s, jobs, insts):
+    ids = {j.agent_id for j in jobs}
+    return [i.name for i in insts if _company(s, i).id in ids]
+
+
+def test_plan_run_cap_class_limits_companies_to_that_class(session):
+    s = session
+    insts = _three(s)
+    jobs = cg.plan_run(s, MACRO, "cap", cap_class="Mid")
+    assert _planned(s, jobs, insts) == ["B Mid Ltd", "C Mid Ltd"]
+
+
+def test_plan_run_limit_plans_a_batch_and_next_run_id_continues_after_it(session):
+    s = session
+    insts = _three(s)
+    first = cg.plan_run(s, MACRO, "b1", cap_class="Mid", limit=1, skip_done=True)
+    assert _planned(s, first, insts) == ["B Mid Ltd"]
+    second = cg.plan_run(s, MACRO, "b2", cap_class="Mid", limit=1, skip_done=True)
+    assert _planned(s, second, insts) == ["C Mid Ltd"]

@@ -208,3 +208,9 @@ def test_universe_stats_command_loads_dates_and_values(factory, capsys, tmp_path
     with factory() as s:
         inst = s.scalars(select(Instrument).where(Instrument.isin == "INE009A01021")).one()
     assert inst.avg_daily_value == 500000.0 and inst.listing_date.year == 1995
+
+
+def test_plan_command_accepts_batch_options():
+    from ier.runtime.__main__ import _parser
+    a = _parser().parse_args(["plan", "Healthcare", "--cap", "Mid", "--limit", "20", "--skip-done"])
+    assert (a.cap, a.limit, a.skip_done) == ("Mid", 20, True)

@@ -616,7 +616,8 @@ def _children(session: Session, parent_id: int, role: str) -> list[Agent]:
         Agent.parent_id == parent_id, Agent.role == role).order_by(Agent.id)))
 
 
-def plan_run(session: Session, macro_sector: str, run_id: str) -> list[Job]:
+def plan_run(session: Session, macro_sector: str, run_id: str, *, cap_class: str | None = None,
+             limit: int | None = None, skip_done: bool = False) -> list[Job]:
     """Enqueue one run over the seeded agent tree of `macro_sector` (seed_agents first).
 
     One job per sector agent; per industry agent, depends_on its sector's job; per company
@@ -628,6 +629,10 @@ def plan_run(session: Session, macro_sector: str, run_id: str) -> list[Job]:
     gets no new one. Concurrency-safe: plan jobs are inserted ON CONFLICT DO NOTHING against
     the unique index uq_jobs_plan_run (migration 0010), so a concurrent plan_run for the same
     run_id waits for the other transaction and then reuses its jobs instead of duplicating.
+    Optional batch controls (all off by default): cap_class plans only companies of that market-cap
+    class; skip_done leaves out companies that already had a run job from an earlier run_id (failed
+    ones are retried); limit plans at most that many companies. With any of these on, an industry
+    or sector with no company in the batch gets no job. Used to spread LLM use over several runs.
     Returns the run's jobs (sector, then its industries, then companies).
     Flushes, never commits. ValueError if no macro_sector agent exists for the name.
     """
@@ -641,7 +646,15 @@ def plan_run(session: Session, macro_sector: str, run_id: str) -> list[Job]:
             Job.payload["run_id"].as_string() == run_id).order_by(Job.id)):
         existing.setdefault(job.agent_id, job)
     out: list[Job] = []
-    eligible = {i.id for i in build_universe(session, macro_sector)}
+    eligible = {i.id for i in build_universe(session, macro_sector)
+                if cap_class is None or i.cap_class == cap_class}
+    batching = cap_class is not None or limit is not None or skip_done
+    done_agents: set[int] = set()
+    if skip_done:
+        done_agents = set(session.scalars(select(Job.agent_id).where(
+            Job.trigger == RUN_TRIGGER, Job.status != "failed",
+            Job.payload["run_id"].as_string() != run_id)))
+    left = limit
 
     def ensure(agent: Agent, depends_on: int | None) -> Job:
         job = existing.get(agent.id)
@@ -652,12 +665,26 @@ def plan_run(session: Session, macro_sector: str, run_id: str) -> list[Job]:
         return job
 
     for sector in _children(session, macro.id, "sector"):
-        sj = ensure(sector, None)
+        sj = None
         for industry in _children(session, sector.id, "industry"):
-            ij = ensure(industry, sj.id)
+            picked = []
             for company in _children(session, industry.id, COMPANY_ROLE):
-                if company.scope_instrument_id in eligible:
-                    ensure(company, ij.id)
+                if company.scope_instrument_id not in eligible or company.id in done_agents:
+                    continue
+                if left is not None and left <= 0:
+                    break
+                picked.append(company)
+                if left is not None:
+                    left -= 1
+            if batching and not picked:
+                continue
+            if sj is None:
+                sj = ensure(sector, None)
+            ij = ensure(industry, sj.id)
+            for company in picked:
+                ensure(company, ij.id)
+        if sj is None and not batching:
+            ensure(sector, None)
     return out
 
 

@@ -107,3 +107,12 @@ date and an average daily traded value of at least 1 crore.
 5. Download `EQUITY_L.csv` from nsearchives.nseindia.com (`/content/equities/EQUITY_L.csv`), then
    `python -m ier.runtime universe-stats --listing-file EQUITY_L.csv`
 6. `python -m ier.runtime seed "<sector>"` and `plan "<sector>"` for each sector.
+
+## Analysis runs in batches (spreads LLM use)
+`plan` accepts `--cap Large|Mid|Small`, `--limit N` and `--skip-done`. Each call queues the next N companies
+of that class that have not been queued before; the watcher then runs them. On the server:
+```
+kubectl exec -n ier deploy/api -c api -- python -m ier.runtime plan "Information Technology" --cap Large --limit 20 --skip-done
+```
+Repeat per sector, Large first, then Mid, then Small, waiting for the queue to drain (and checking for LLM
+errors) between batches. Failed companies are retried by the next call.

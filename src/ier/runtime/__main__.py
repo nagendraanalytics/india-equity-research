@@ -255,6 +255,9 @@ def _parser() -> argparse.ArgumentParser:
     pl = sub.add_parser("plan", help="enqueue one run over the seeded agent tree")
     pl.add_argument("macro_sector")
     pl.add_argument("--run-id", default=None)
+    pl.add_argument("--cap", choices=("Large", "Mid", "Small"), default=None, help="only companies of this market-cap class")
+    pl.add_argument("--limit", type=int, default=None, metavar="N", help="queue at most N companies (a batch)")
+    pl.add_argument("--skip-done", action="store_true", help="leave out companies already queued by an earlier run")
     wk = sub.add_parser("workers", help="start the workers")
     for name in ("sector", "industry", "company"):
         wk.add_argument(f"--{name}", type=int, default=None, metavar="N",
@@ -353,7 +356,8 @@ def main(argv: list[str] | None = None, *, session_factory: Callable[[], Session
         run_id = args.run_id or f"run-{datetime.now(timezone.utc):%Y%m%d-%H%M%S}-{uuid.uuid4().hex[:6]}"
         with factory() as s:
             try:
-                jobs = plan_run(s, args.macro_sector, run_id)
+                jobs = plan_run(s, args.macro_sector, run_id, cap_class=args.cap,
+                                limit=args.limit, skip_done=args.skip_done)
             except ValueError as exc:
                 sys.exit(f"error: {exc}")
             s.commit()
