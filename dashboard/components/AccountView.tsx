@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 
 import { apiPutJson } from "../lib/api";
 import { useApi } from "../lib/useApi";
@@ -12,7 +12,6 @@ function Settings({ me }: { me: Me }) {
   const [optIn, setOptIn] = useState(me.digest_opt_in);
   const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => { setNumber(me.whatsapp_number ?? ""); setOptIn(me.digest_opt_in); }, [me]);
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
