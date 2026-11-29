@@ -242,6 +242,10 @@ def _parser() -> argparse.ArgumentParser:
     lcc.add_argument("--default-small", action="store_true",
                      help="afterwards set Small on every instrument still without a class "
                           "(only when the CSV holds the full Large and Mid lists)")
+    us = sub.add_parser("universe-stats", help="set real listing dates and average daily traded value (decides universe membership)")
+    us.add_argument("--listing-file", default=None, help="NSE EQUITY_L.csv (ISIN NUMBER, DATE OF LISTING)")
+    us.add_argument("--local-dir", default=None, help="folder holding <ISIN>/prices__nse__*.csv (default: config local_dir)")
+    us.add_argument("--sessions", type=int, default=20, help="trading sessions averaged (default 20)")
     sd = sub.add_parser("seed", help="create the agent tree for one macro sector")
     sd.add_argument("macro_sector")
     pl = sub.add_parser("plan", help="enqueue one run over the seeded agent tree")
@@ -299,6 +303,22 @@ def main(argv: list[str] | None = None, *, session_factory: Callable[[], Session
             print(f"set Small on {small} unclassified instruments")
         if res.unknown_isins:
             print(f"not in the database ({len(res.unknown_isins)}): {', '.join(res.unknown_isins)}")
+    elif args.command == "universe-stats":
+        from ier.tools import exchange_filings
+        from ier.universe import stats
+        local_dir = args.local_dir or exchange_filings.load_config().get("local_dir")
+        if not local_dir:
+            sys.exit("error: pass --local-dir or set local_dir in src/ier/tools/config/exchange_filings.yaml")
+        with factory() as s:
+            if args.listing_file:
+                try:
+                    res = stats.load_listing_dates(Path(args.listing_file), s)
+                except (OSError, ValueError) as exc:
+                    sys.exit(f"error: {exc}")
+                print(f"listing date set on {res.updated} instruments ({res.unknown} ISINs not in the database)")
+            n = stats.compute_avg_daily_value(s, local_dir, sessions=args.sessions)
+            s.commit()
+        print(f"average daily value set on {n} instruments")
     elif args.command == "seed":
         from ier.runtime.events import seed_agents
         with factory() as s:

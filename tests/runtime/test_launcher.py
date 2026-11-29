@@ -192,3 +192,19 @@ def test_load_cap_class_default_small_flag(factory, capsys, tmp_path):
     with factory() as s:
         classes = s.scalars(select(Instrument.cap_class)).all()
     assert classes.count("Large") == 1 and None not in classes
+
+
+def test_universe_stats_command_loads_dates_and_values(factory, capsys, tmp_path):
+    assert main(["load-classification", str(CSV)], session_factory=factory) == 0
+    lst = tmp_path / "EQUITY_L.csv"
+    lst.write_text("SYMBOL, ISIN NUMBER, DATE OF LISTING\nINFY,INE009A01021,08-FEB-1995\n", encoding="utf-8")
+    d = tmp_path / "data" / "INE009A01021"
+    d.mkdir(parents=True)
+    (d / "prices__nse__2026-11-27.csv").write_text("date,close,volume\n2026-11-27,100,5000\n", encoding="utf-8")
+    assert main(["universe-stats", "--listing-file", str(lst), "--local-dir", str(tmp_path / "data")],
+                session_factory=factory) == 0
+    out = capsys.readouterr().out
+    assert "listing date set on 1" in out and "average daily value set on 1" in out
+    with factory() as s:
+        inst = s.scalars(select(Instrument).where(Instrument.isin == "INE009A01021")).one()
+    assert inst.avg_daily_value == 500000.0 and inst.listing_date.year == 1995

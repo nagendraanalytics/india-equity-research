@@ -91,3 +91,19 @@ image starts (the API runs `alembic upgrade head`); if it does not, run it by ha
 instrument still without a class. It runs after each sync and only writes `cap_class`. Check it with
 `kubectl get jobs -n ier` (it deletes itself on success; on failure `kubectl logs -n ier job/cap-class-load`).
 For the next half-yearly list, replace the CSV and the file name in the Job, then push.
+
+## Adding every IT, Healthcare and FMCG company (including Mid and Small caps)
+
+Order matters: a company only gets analysed once it is in the universe, which needs a real listing
+date and an average daily traded value of at least 1 crore.
+
+1. Build the classification from NSE's broad lists (Nifty 500 + Microcap 250, filtered to our three
+   sectors by NSE industry): `python -m ier.tools.index_lists --broad --out classification_broad.csv`.
+   If NSE blocks the download, save the two lists by hand and use
+   `--from-file nifty500=PATH --from-file microcap250=PATH`. NSE file names are unverified.
+2. `python -m ier.runtime load-classification classification_broad.csv`
+3. `python -m ier.runtime load-cap-class config/cap_class_amfi_2026H1.csv --default-small`
+4. `python -m ier.runtime nse-prices` (downloads daily prices for every company with an NSE code)
+5. Download `EQUITY_L.csv` from nsearchives.nseindia.com (`/content/equities/EQUITY_L.csv`), then
+   `python -m ier.runtime universe-stats --listing-file EQUITY_L.csv`
+6. `python -m ier.runtime seed "<sector>"` and `plan "<sector>"` for each sector.
