@@ -99,11 +99,11 @@ export const STOCKS = {
   count: 2, stale_threshold_days: 7, stale_threshold_status: "PLACEHOLDER",
   items: [
     { isin: "INE000A01011", name: "Alpha Ltd", nse_code: "ALPHA", bse_code: "500001",
-      sector: "Software", industry: "IT Services", cap_class: "Large", price_long_score: 64.5, price_short_score: 41, long_term_score: 72.5, short_term_score: 55,
+      sector: "Software", industry: "IT Services", cap_class: "Large", price_long_score: 64.5, price_short_score: 41, last_close: 1520.5, chg_1d_pct: 1.8, chg_1m_pct: 6.2, long_term_score: 72.5, short_term_score: 55,
       confidence: "high", rules_version: "rules-v1", ...fresh(0), rating: "accumulate",
       label: "research signal — not an order or investment advice" },
     { isin: "INE000B01012", name: "Beta Ltd", nse_code: null, bse_code: null,
-      sector: "Software", industry: "IT Services", cap_class: null, price_long_score: null, price_short_score: null, long_term_score: null, short_term_score: null,
+      sector: "Software", industry: "IT Services", cap_class: null, price_long_score: null, price_short_score: null, last_close: null, chg_1d_pct: null, chg_1m_pct: null, long_term_score: null, short_term_score: null,
       confidence: null, rules_version: null, as_of: null, age_days: null, stale: true, rating: null,
       label: "research signal — not an order or investment advice" },
   ],

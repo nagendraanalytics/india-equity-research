@@ -98,8 +98,8 @@ describe("overview market board", () => {
     expect(within(board).getByRole("img", { name: "Price score distribution" })).toBeTruthy();
     expect(within(board).getAllByTestId("board-li").length).toBeGreaterThan(0);
     const ranking = within(screen.getByRole("group", { name: "Ranking" }));
-    fireEvent.click(ranking.getByRole("button", { name: "Mid & small" }));
-    expect(within(screen.getByTestId("market-board")).queryAllByTestId("board-li")).toHaveLength(0);   // fixture has no Mid or Small
+    fireEvent.click(ranking.getByRole("button", { name: "Weakest" }));
+    expect(within(screen.getByTestId("market-board")).getAllByTestId("board-li").length).toBeGreaterThan(0);
     fireEvent.click(ranking.getByRole("button", { name: "Strongest" }));
     expect(within(screen.getByTestId("market-board")).getAllByTestId("board-li").length).toBeGreaterThan(0);
     const tbl = within(screen.getByRole("group", { name: "Overview table" }));
@@ -107,5 +107,18 @@ describe("overview market board", () => {
     expect(within(screen.getByTestId("market-board")).getAllByTestId("board-row").length).toBeGreaterThan(0);
     fireEvent.click(within(screen.getByRole("group", { name: "Filter by market cap" })).getByRole("button", { name: "Large" }));
     expect((screen.getByLabelText("Market cap") as HTMLSelectElement).value).toBe("Large");
+  });
+
+  it("has Top gainers and Top losers tabs showing the daily change", async () => {
+    installFetch({ "GET /stocks": MORE, "GET /sectors": SECTORS });
+    render(<OverviewView />);
+    const board = await screen.findByTestId("market-board");
+    const ranking = within(screen.getByRole("group", { name: "Ranking" }));
+    fireEvent.click(ranking.getByRole("button", { name: "Top gainers" }));
+    const li = within(board).getAllByTestId("board-li");
+    expect(li[0].textContent).toContain("Alpha Ltd");
+    expect(li[0].textContent).toContain("+1.8%");
+    fireEvent.click(ranking.getByRole("button", { name: "Top losers" }));
+    expect(within(board).getAllByTestId("board-li")[0].textContent).toContain("Alpha Ltd");
   });
 });

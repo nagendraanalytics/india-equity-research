@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { breadth, sectorCapMatrix, strongestWeakest } from "../lib/market";
+import { breadth, gainersLosers, sectorCapMatrix, strongestWeakest } from "../lib/market";
 import type { StockItem } from "../lib/types";
 
 const mk = (name: string, sector: string, cap: StockItem["cap_class"], p: number | null): StockItem => ({
@@ -32,5 +32,12 @@ describe("market helpers", () => {
     const { strongest, weakest } = strongestWeakest(ITEMS, 2);
     expect(strongest.map((s) => s.name)).toEqual(["D", "A"]);
     expect(weakest.map((s) => s.name)).toEqual(["C", "F"]);
+  });
+
+  it("ranks gainers and losers by one-day change and skips companies without one", () => {
+    const withChg = [["A", 2.5], ["B", -4], ["C", 0.5], ["D", null]].map(([n, c]) => ({ ...mk(n as string, "IT", "Large", 50), chg_1d_pct: c as number | null }));
+    const { gainers, losers } = gainersLosers(withChg, 2);
+    expect(gainers.map((s) => s.name)).toEqual(["A", "C"]);
+    expect(losers.map((s) => s.name)).toEqual(["B", "C"]);
   });
 });

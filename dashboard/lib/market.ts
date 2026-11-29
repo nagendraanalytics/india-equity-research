@@ -48,3 +48,15 @@ export function strongestWeakest(items: StockItem[], n: number) {
   const sorted = [...scored].sort(byScore);
   return { strongest: sorted.slice(0, n), weakest: sorted.slice(-n).reverse() };
 }
+
+/** Biggest one-day risers and fallers among companies that have a daily change. */
+export function gainersLosers(items: StockItem[], n: number) {
+  const have = items.filter((s) => s.chg_1d_pct !== null);
+  const up = [...have].sort((a, b) => (b.chg_1d_pct as number) - (a.chg_1d_pct as number) || a.name.localeCompare(b.name));
+  const down = [...have].sort((a, b) => (a.chg_1d_pct as number) - (b.chg_1d_pct as number) || a.name.localeCompare(b.name));
+  return { gainers: up.slice(0, n), losers: down.slice(0, n) };
+}
+
+export function pct(v: number | null): string {
+  return v === null ? "—" : `${v > 0 ? "+" : ""}${(Math.round(v * 10) / 10).toFixed(1)}%`;
+}

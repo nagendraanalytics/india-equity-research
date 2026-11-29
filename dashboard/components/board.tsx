@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useId, useState } from "react";
 
-import { CAP_COLS, STRONG_AT, WEAK_AT, breadth, capLabel, sectorCapMatrix, strongestWeakest } from "../lib/market";
+import { CAP_COLS, STRONG_AT, WEAK_AT, breadth, capLabel, gainersLosers, pct, sectorCapMatrix, strongestWeakest } from "../lib/market";
 import type { StockItem } from "../lib/types";
 import { Heatmap } from "./charts2";
 
@@ -62,7 +62,7 @@ function Tabs<T extends string>({ value, onChange, options, label }: { value: T;
 }
 
 export function MarketBoard({ rows, cap, setCap }: { rows: StockItem[]; cap: string; setCap: (c: string) => void }) {
-  const [listTab, setListTab] = useState<"strongest" | "weakest" | "smallmid">("strongest");
+  const [listTab, setListTab] = useState<"strongest" | "weakest" | "gainers" | "losers">("strongest");
   const [tableTab, setTableTab] = useState<"active" | "strongest" | "weakest">("active");
   const b = breadth(rows);
   const matrix = sectorCapMatrix(rows);
@@ -70,8 +70,9 @@ export function MarketBoard({ rows, cap, setCap }: { rows: StockItem[]; cap: str
   const buckets = Array.from({ length: 10 }, () => 0);
   for (const s of rows) if (s.price_long_score !== null) buckets[Math.min(9, Math.floor(s.price_long_score / 10))] += 1;
   const { strongest, weakest } = strongestWeakest(rows, 8);
-  const smallMid = strongestWeakest(rows.filter((s) => s.cap_class === "Mid" || s.cap_class === "Small"), 8).strongest;
-  const list = listTab === "strongest" ? strongest : listTab === "weakest" ? weakest : smallMid;
+  const { gainers, losers } = gainersLosers(rows, 8);
+  const list = listTab === "strongest" ? strongest : listTab === "weakest" ? weakest : listTab === "gainers" ? gainers : losers;
+  const byChange = listTab === "gainers" || listTab === "losers";
   const scored = rows.filter((s) => s.price_long_score !== null);
   const table = tableTab === "strongest" ? strongestWeakest(rows, 10).strongest
     : tableTab === "weakest" ? strongestWeakest(rows, 10).weakest : [...rows].sort((a, b) => a.name.localeCompare(b.name)).slice(0, 10);
@@ -102,11 +103,13 @@ export function MarketBoard({ rows, cap, setCap }: { rows: StockItem[]; cap: str
               <h3>Overview</h3>
               <Tabs label="Overview table" value={tableTab} onChange={setTableTab} options={[["active", "All"], ["strongest", "Strongest"], ["weakest", "Weakest"]]} />
             </div>
-            <div className="sb-grid sb-grid-head"><span>Stock</span><span>Sector</span><span>Market cap</span><span>Price score (long)</span><span>Price score (short)</span></div>
+            <div className="sb-grid sb-grid-head"><span>Stock</span><span>Sector</span><span>Market cap</span><span>Price</span><span>1D</span><span>Price score (long)</span><span>Price score (short)</span></div>
             {table.map((s) => (
               <div className="sb-grid" key={s.isin} data-testid="board-row">
                 <span className="sb-name"><Avatar name={s.name} /><Link href={`/stocks/${encodeURIComponent(s.isin)}`}>{s.name}</Link></span>
                 <span>{s.sector ?? "—"}</span><span>{capLabel(s)}</span>
+                <span>{s.last_close === null ? "—" : s.last_close.toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span>
+                <span className={s.chg_1d_pct === null ? "" : s.chg_1d_pct >= 0 ? "sb-up" : "sb-down"}>{pct(s.chg_1d_pct)}</span>
                 <span className={`sb-score ${s.price_long_score !== null && s.price_long_score >= STRONG_AT ? "up" : s.price_long_score !== null && s.price_long_score <= WEAK_AT ? "down" : ""}`}>{fmt1(s.price_long_score)}</span>
                 <span>{fmt1(s.price_short_score)}</span>
               </div>
@@ -116,12 +119,12 @@ export function MarketBoard({ rows, cap, setCap }: { rows: StockItem[]; cap: str
         </div>
         <div className="sb-right">
           <div className="sb-card">
-            <Tabs label="Ranking" value={listTab} onChange={setListTab} options={[["strongest", "Strongest"], ["weakest", "Weakest"], ["smallmid", "Mid & small"]]} />
-            {list.length === 0 ? <p className="sb-sub">Nothing scored yet.</p> : list.map((s) => (
+            <Tabs label="Ranking" value={listTab} onChange={setListTab} options={[["strongest", "Strongest"], ["weakest", "Weakest"], ["gainers", "Top gainers"], ["losers", "Top losers"]]} />
+            {list.length === 0 ? <p className="sb-sub">{byChange ? "No daily price changes yet." : "Nothing scored yet."}</p> : list.map((s) => (
               <div className="sb-li" key={s.isin} data-testid="board-li">
                 <Avatar name={s.name} />
                 <div><Link href={`/stocks/${encodeURIComponent(s.isin)}`}>{s.name}</Link><small>{s.nse_code ?? s.isin} · {capLabel(s)}</small></div>
-                <b>{fmt1(s.price_long_score)}</b>
+                <b className={byChange ? ((s.chg_1d_pct ?? 0) >= 0 ? "sb-up" : "sb-down") : ""}>{byChange ? pct(s.chg_1d_pct) : fmt1(s.price_long_score)}</b>
               </div>
             ))}
           </div>

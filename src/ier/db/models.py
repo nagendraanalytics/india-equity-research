@@ -54,6 +54,11 @@ class Instrument(Base):
     listing_date: Mapped[date | None] = mapped_column(Date)
     avg_daily_value: Mapped[float | None] = mapped_column(Float)
     cap_class: Mapped[str | None] = mapped_column(String(8))
+    # Price snapshot written by `price-scores` (None until a price file has been scored).
+    last_close: Mapped[float | None] = mapped_column(Float)
+    price_asof: Mapped[date | None] = mapped_column(Date)
+    chg_1d_pct: Mapped[float | None] = mapped_column(Float)
+    chg_1m_pct: Mapped[float | None] = mapped_column(Float)
 
 
 class Source(Base):

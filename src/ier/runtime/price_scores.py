@@ -49,5 +49,9 @@ def score_all(session: Session, local_dir: str, macro_sector: str | None = None,
                 index_bars=load_index_bars(session, index_id) if index_id else None,
                 peer_momentum=peers.get(macro))
             save_results(session, inst.id, bars[-1].day, results, None, run_id)
+        last = bars[-1]
+        inst.last_close, inst.price_asof = last.close, last.day
+        inst.chg_1d_pct = (last.close / bars[-2].close - 1) * 100 if len(bars) >= 2 else None
+        inst.chg_1m_pct = (last.close / bars[-22].close - 1) * 100 if len(bars) >= 22 else None
         scored += 1
     return PriceScoreResult(scored=scored, no_prices=missing)

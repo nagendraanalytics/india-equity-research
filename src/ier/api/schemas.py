@@ -228,6 +228,9 @@ class StockItem(BaseModel):
     # Price-based algorithm composites (no filings or LLM); None until prices have been scored.
     price_long_score: float | None = None
     price_short_score: float | None = None
+    last_close: float | None = None
+    chg_1d_pct: float | None = None
+    chg_1m_pct: float | None = None
     long_term_score: float | None
     short_term_score: float | None
     confidence: str | None

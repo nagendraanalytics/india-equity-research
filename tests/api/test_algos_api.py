@@ -190,3 +190,16 @@ def test_stocks_sort_by_price_score_puts_missing_last(client, factory):
         asc, desc = names(key), names("-" + key)
         assert asc[-1] == "None Ltd" and desc[-1] == "None Ltd"
         assert asc[:2] == desc[:2][::-1] or asc[:2] == desc[:2]   # tolerates a horizon with no scored algo
+
+
+def test_stocks_list_exposes_price_snapshot_and_sorts_by_daily_change(client, factory):
+    def go(s):
+        for isin, name, ch in (("INE000A01011", "Up Ltd", 4.0), ("INE000A01029", "Down Ltd", -3.0),
+                               ("INE000A01037", "Flat Ltd", None)):
+            s.add(Instrument(isin=isin, name=name, macro_sector="Information Technology", last_close=100.0,
+                             price_asof=TODAY, chg_1d_pct=ch, chg_1m_pct=ch))
+    commit(factory, go)
+    items = client.get("/stocks?sort=-chg_1d_pct").json()["items"]
+    assert [i["name"] for i in items] == ["Up Ltd", "Down Ltd", "Flat Ltd"]    # missing last both ways
+    assert items[0]["last_close"] == 100.0 and items[0]["chg_1d_pct"] == 4.0 and items[0]["chg_1m_pct"] == 4.0
+    assert [i["name"] for i in client.get("/stocks?sort=chg_1d_pct").json()["items"]] == ["Down Ltd", "Up Ltd", "Flat Ltd"]

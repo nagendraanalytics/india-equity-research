@@ -39,3 +39,22 @@ def test_sector_filter_limits_companies(session, tmp_path):
     _prices(tmp_path, TCS)
     res = price_scores.score_all(session, str(tmp_path), macro_sector="No Such Sector")
     assert res.scored == 0 and res.no_prices == 0
+
+
+def test_scoring_also_stores_last_close_and_daily_and_monthly_change(session, tmp_path):
+    load_classification(SAMPLE, session)
+    _prices(tmp_path, TCS)                       # close = 100 + 0.5 per day, 300 days
+    price_scores.score_all(session, str(tmp_path))
+    i = session.scalars(select(Instrument).where(Instrument.isin == TCS)).one()
+    assert i.last_close == 249.5
+    assert i.price_asof == date.today() - timedelta(days=1)
+    assert round(i.chg_1d_pct, 2) == round((249.5 / 249.0 - 1) * 100, 2)
+    assert round(i.chg_1m_pct, 2) == round((249.5 / 239.0 - 1) * 100, 2)   # 21 sessions back
+
+
+def test_change_is_missing_with_a_single_bar(session, tmp_path):
+    load_classification(SAMPLE, session)
+    _prices(tmp_path, TCS, n=1)
+    price_scores.score_all(session, str(tmp_path))
+    i = session.scalars(select(Instrument).where(Instrument.isin == TCS)).one()
+    assert i.last_close is not None and i.chg_1d_pct is None and i.chg_1m_pct is None

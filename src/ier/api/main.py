@@ -65,7 +65,7 @@ RATING = Literal["accumulate", "hold", "reduce", "avoid", "insufficient evidence
 UNCLASSIFIED = "unclassified"
 CAP_FILTERS = ("Large", "Mid", "Small", UNCLASSIFIED)
 SORT_KEYS = ("name", "sector", "industry", "long_term_score", "short_term_score", "as_of",
-             "price_long_score", "price_short_score")
+             "price_long_score", "price_short_score", "chg_1d_pct", "chg_1m_pct")
 CONF_RANK = {"low": 0, "medium": 1, "high": 2}
 STREAM_BATCH = 500
 MAX_EVENT_ID = 2**63 - 1      # bigint
@@ -212,6 +212,7 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
         i = r[0]
         return {"isin": i.isin, "name": i.name, "nse_code": i.nse_code, "bse_code": i.bse_code,
                 "sector": i.sector, "industry": i.industry, "cap_class": i.cap_class,
+                "last_close": i.last_close, "chg_1d_pct": i.chg_1d_pct, "chg_1m_pct": i.chg_1m_pct,
                 "long_term_score": r.long_term_score, "short_term_score": r.short_term_score, "confidence": r.confidence,
                 "rules_version": r.rules_version, **fresh(r.run_date), "rating": r.rating}
 
@@ -527,7 +528,8 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
             raise HTTPException(422, f"unknown sort key {key!r}; expected one of {list(SORT_KEYS)} "
                                      "(prefix '-' for descending)")
         q, sc = stock_rows(s, sector, industry, cap)
-        col = {"price_long_score": None, "price_short_score": None, "name": Instrument.name, "sector": Instrument.sector,
+        col = {"price_long_score": None, "price_short_score": None, "chg_1d_pct": Instrument.chg_1d_pct,
+               "chg_1m_pct": Instrument.chg_1m_pct, "name": Instrument.name, "sector": Instrument.sector,
                "industry": Instrument.industry, "long_term_score": sc.c.long_term_score,
                "short_term_score": sc.c.short_term_score, "as_of": sc.c.run_date}[key]
         price_sort = key in ("price_long_score", "price_short_score")
