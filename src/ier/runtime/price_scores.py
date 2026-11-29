@@ -1,0 +1,53 @@
+"""Score every company from its stored price file with the algorithm library. No LLM, no filings.
+
+The company run does this inside its technicals step; this does only that step for every company
+(or one sector) so price-based scores exist for the whole list without spending model quota.
+Companies without a price file are counted, never failed.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ier.algos.config import load_algo_config
+from ier.algos.runner import run_algorithms
+from ier.algos.series import load_index_bars, load_price_bars
+from ier.algos.store import peer_momentum, save_results
+from ier.db.models import Instrument
+
+
+@dataclass
+class PriceScoreResult:
+    scored: int
+    no_prices: int
+
+
+def score_all(session: Session, local_dir: str, macro_sector: str | None = None,
+              today: date | None = None) -> PriceScoreResult:
+    cfg = load_algo_config()
+    stmt = select(Instrument).order_by(Instrument.id)
+    if macro_sector:
+        stmt = stmt.where(Instrument.macro_sector == macro_sector)
+    scored = missing = 0
+    run_id = f"price-scores-{(today or date.today()).isoformat()}"
+    peers: dict[str, dict] = {}
+    for inst in session.scalars(stmt).all():
+        bars, _ = load_price_bars(inst.isin, local_dir)
+        if not bars:
+            missing += 1
+            continue
+        macro = inst.macro_sector
+        index_id = cfg["sector_index"].get(macro) if macro else None
+        if macro and macro not in peers:
+            peers[macro] = peer_momentum(session, macro)
+        with session.begin_nested():
+            results = run_algorithms(
+                bars, inst.isin, cfg, today=today or date.today(),
+                index_bars=load_index_bars(session, index_id) if index_id else None,
+                peer_momentum=peers.get(macro))
+            save_results(session, inst.id, bars[-1].day, results, None, run_id)
+        scored += 1
+    return PriceScoreResult(scored=scored, no_prices=missing)

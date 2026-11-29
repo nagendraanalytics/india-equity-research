@@ -1,0 +1,83 @@
+# Scores every company from its stored price file (python -m ier.runtime price-scores): no LLM, no filings.
+# The Job runs once on first sync so scores exist now; the CronJob repeats it every weekday at 19:45 IST
+# (14:15 UTC), after the 19:15 IST price download. Safe to repeat: one score row per company, algorithm and day.
+# To run the Job again, change its name suffix (price-scores-now-2) and push.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: price-scores-now-1
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 3600
+  ttlSecondsAfterFinished: 604800
+  template:
+    spec:
+      restartPolicy: Never
+      imagePullSecrets:
+        - name: ghcr-pull
+      securityContext:
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+      containers:
+        - name: price-scores
+          image: ghcr.io/nagendraanalytics/ier-api
+          command: ["python", "-m", "ier.runtime", "price-scores"]
+          env:
+            - name: HOME
+              value: /tmp
+          envFrom:
+            - secretRef:
+                name: ier-secrets
+          resources:
+            requests: {memory: 256Mi, cpu: 100m}
+            limits: {memory: 512Mi}
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: ier-data
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: price-scores
+spec:
+  schedule: "15 14 * * 1-5"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: Never
+          imagePullSecrets:
+            - name: ghcr-pull
+          securityContext:
+            runAsUser: 65534
+            runAsGroup: 65534
+            fsGroup: 65534
+          containers:
+            - name: price-scores
+              image: ghcr.io/nagendraanalytics/ier-api
+              command: ["python", "-m", "ier.runtime", "price-scores"]
+              env:
+                - name: HOME
+                  value: /tmp
+              envFrom:
+                - secretRef:
+                    name: ier-secrets
+              resources:
+                requests: {memory: 256Mi, cpu: 100m}
+                limits: {memory: 512Mi}
+              volumeMounts:
+                - name: data
+                  mountPath: /app/data
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: ier-data

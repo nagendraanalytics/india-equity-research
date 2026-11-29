@@ -247,6 +247,9 @@ def _parser() -> argparse.ArgumentParser:
     us.add_argument("--fetch-listing", action="store_true", help="download EQUITY_L.csv from NSE's archive host first")
     us.add_argument("--local-dir", default=None, help="folder holding <ISIN>/prices__nse__*.csv (default: config local_dir)")
     us.add_argument("--sessions", type=int, default=20, help="trading sessions averaged (default 20)")
+    ps = sub.add_parser("price-scores", help="score every company from its price file (no LLM, no filings)")
+    ps.add_argument("--sector", default=None, help="one macro sector (default: all)")
+    ps.add_argument("--local-dir", default=None, help="folder holding <ISIN>/prices__nse__*.csv (default: config local_dir)")
     sd = sub.add_parser("seed", help="create the agent tree for one macro sector")
     sd.add_argument("macro_sector")
     pl = sub.add_parser("plan", help="enqueue one run over the seeded agent tree")
@@ -327,6 +330,16 @@ def main(argv: list[str] | None = None, *, session_factory: Callable[[], Session
             n = stats.compute_avg_daily_value(s, local_dir, sessions=args.sessions)
             s.commit()
         print(f"average daily value set on {n} instruments")
+    elif args.command == "price-scores":
+        from ier.runtime import price_scores
+        from ier.tools import exchange_filings
+        local_dir = args.local_dir or exchange_filings.load_config().get("local_dir")
+        if not local_dir:
+            sys.exit("error: pass --local-dir or set local_dir in src/ier/tools/config/exchange_filings.yaml")
+        with factory() as s:
+            res = price_scores.score_all(s, local_dir, args.sector)
+            s.commit()
+        print(f"scored {res.scored} companies from prices; {res.no_prices} have no price file")
     elif args.command == "seed":
         from ier.runtime.events import seed_agents
         with factory() as s:
