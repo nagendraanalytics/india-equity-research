@@ -9,6 +9,12 @@ import { Heatmap } from "./charts2";
 import { Freshness, ThresholdNote } from "./Freshness";
 import { Empty, ErrorBox, Loading, fmt } from "./ui";
 
+function industryLine(inds: string[]): string {
+  const uniq = [...new Set(inds)];
+  if (uniq.length === 0) return "—";
+  return uniq.length <= 2 ? uniq.join(", ") : `${uniq.slice(0, 2).join(", ")} +${uniq.length - 2} more`;
+}
+
 const chg = (v: number | null) => (v === null ? "" : v >= 0 ? "sb-up" : "sb-down");
 
 export function SectorsView() {
@@ -34,25 +40,25 @@ export function SectorsView() {
           <ThresholdNote days={res.data.stale_threshold_days} status={res.data.stale_threshold_status} />
           {res.data.items.length === 0 ? <Empty>No sector data yet.</Empty> : (
             <div className="sec-grid">
-              <div className="st-card">
+              <div className="st-card sec-scroll">
                 <table>
-                  <thead><tr><th>Sector</th><th>Stocks (scored)</th><th>Strong</th><th>Weak</th><th>1 day</th><th>1 month</th>
-                    <th>Avg long-term</th><th>Avg short-term</th><th>Weakest confidence</th><th>Signals</th><th>Freshness (oldest scorecard)</th></tr></thead>
+                  <thead><tr><th>Sector</th><th>Stocks</th><th>Strong</th><th>Weak</th><th>1 day</th><th>1 month</th>
+                    <th>Long-term</th><th>Short-term</th><th>Confidence</th><th>Signals</th><th>Freshness</th></tr></thead>
                   <tbody>
                     {res.data.items.map((s) => {
                       const p = stats[s.sector];
                       return (
                         <tr key={s.sector} data-testid="sector-row">
-                          <td><Link href={`/stocks?sector=${encodeURIComponent(s.sector)}`}>{s.sector}</Link><div className="muted">{s.industries.join(", ") || "—"}</div></td>
+                          <td><Link href={`/stocks?sector=${encodeURIComponent(s.sector)}`}>{s.sector}</Link><div className="muted sec-ind" title={s.industries.join(", ")}>{industryLine(s.industries)}</div></td>
                           <td>{s.stock_count} ({s.scored_count})</td>
                           <td data-testid="sec-strong" className="num sb-up">{p ? p.strong : "—"}</td>
                           <td data-testid="sec-weak" className="num sb-down">{p ? p.weak : "—"}</td>
                           <td data-testid="sec-1d" className={`num ${chg(p?.avg1d ?? null)}`}>{pct(p?.avg1d ?? null)}</td>
                           <td data-testid="sec-1m" className={`num ${chg(p?.avg1m ?? null)}`}>{pct(p?.avg1m ?? null)}</td>
-                          <td>{fmt(s.avg_long_term_score)}</td>
-                          <td>{fmt(s.avg_short_term_score)}</td>
+                          <td className="num">{fmt(s.avg_long_term_score)}</td>
+                          <td className="num">{fmt(s.avg_short_term_score)}</td>
                           <td>{s.confidence ?? "—"}</td>
-                          <td>{Object.entries(s.signal_counts).map(([k, v]) => `${k}: ${v}`).join(", ") || "—"}</td>
+                          <td className="sec-signals">{Object.entries(s.signal_counts).map(([k, v]) => <div key={k}>{k}: {v}</div>)}{Object.keys(s.signal_counts).length === 0 ? "—" : null}</td>
                           <td><Freshness as_of={s.as_of} age_days={s.age_days} stale={s.stale} /></td>
                         </tr>
                       );
