@@ -93,6 +93,7 @@ export function TodayView() {
               {s.paragraphs.map((p, i) => <p key={i}>{p}</p>)}
             </div>
           ))}
+          <p><Link href="/report">Read the full market report</Link></p>
         </article>
       ) : null}
     </section>

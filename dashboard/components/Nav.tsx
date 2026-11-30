@@ -14,6 +14,7 @@ type Group = { title: string; items: Item[] };
 
 const MARKET: Group = { title: "Market", items: [
   { href: "/today", label: "Today" },
+  { href: "/report", label: "Market report" },
   { href: "/overview", label: "Overview", sub: [{ href: "/overview", label: "Market board" }, { href: "/overview/analysis", label: "Full analysis" }] },
   { href: "/sectors", label: "Sectors" },
   { href: "/discover", label: "Discover" },
