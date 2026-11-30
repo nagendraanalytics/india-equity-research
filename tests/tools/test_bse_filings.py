@@ -126,3 +126,27 @@ def test_load_bse_codes_fills_only_missing_codes_by_isin(session):
     codes = {i.nse_code: i.bse_code for i in session.scalars(select(Instrument))}
     assert codes == {"TCS": "111111", "ITC": "500875", "CIPLA": "500087", "NONE": None}   # existing code never overwritten
     assert res == {"set": 2, "already": 1, "not_found": 1}
+
+
+def test_a_short_first_page_ends_the_listing_without_asking_for_page_two():
+    pages = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        page = int(req.url.params.get("pageno", 1))
+        pages.append(page)
+        return httpx.Response(200, json={"Table": [row()]}) if page == 1 else httpx.Response(403, text="Access Denied")
+    c = bf.BseClient(transport=httpx.MockTransport(handler), min_gap=0, sleep=lambda s: None)
+    got = c.list_results("532540", date(2026, 6, 4), date(2026, 11, 30))
+    assert pages == [1] and len(got) == 1
+
+
+def test_a_403_on_a_later_page_ends_the_listing_but_on_page_one_still_blocks():
+    def handler(req: httpx.Request) -> httpx.Response:
+        page = int(req.url.params.get("pageno", 1))
+        return httpx.Response(200, json={"Table": [row(att=f"p{i}.pdf") for i in range(50)]}) if page == 1 \
+            else httpx.Response(403, text="Access Denied")
+    c = bf.BseClient(transport=httpx.MockTransport(handler), min_gap=0, sleep=lambda s: None)
+    assert len(c.list_results("532540", date(2026, 6, 4), date(2026, 11, 30))) == 50
+    blocked = bf.BseClient(transport=httpx.MockTransport(lambda r: httpx.Response(403)), min_gap=0, sleep=lambda s: None)
+    with pytest.raises(bf.BseBlocked):
+        blocked.list_results("532540", date(2026, 6, 4), date(2026, 11, 30))

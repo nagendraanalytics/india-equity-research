@@ -27,6 +27,7 @@ HOSTS = {"api.bseindia.com", "www.bseindia.com"}
 WINDOW_DAYS = 180
 MAX_PAGES = 8
 RETRIES = 2
+PAGE_SIZE = 50    # rows BSE returns per page of the announcements list
 MAX_BYTES = 20 * 1024 * 1024
 YEARS = 2
 UA = "Mozilla/5.0"     # the plain header that BSE answered 200 to from the server (a full browser string drew a 403)
@@ -119,9 +120,14 @@ class BseClient:
     def list_results(self, scrip: str, start: date, end: date) -> list[dict]:
         items: list[dict] = []
         for page in range(1, MAX_PAGES + 1):
-            r = self._get(LIST_URL, {"pageno": page, "strCat": "Result", "strPrevDate": start.strftime("%Y%m%d"),
-                                     "strScrip": scrip, "strSearch": "P", "strToDate": end.strftime("%Y%m%d"),
-                                     "strType": "C"})
+            try:
+                r = self._get(LIST_URL, {"pageno": page, "strCat": "Result", "strPrevDate": start.strftime("%Y%m%d"),
+                                         "strScrip": scrip, "strSearch": "P", "strToDate": end.strftime("%Y%m%d"),
+                                         "strType": "C"})
+            except BseBlocked:
+                if page > 1:      # BSE answers a page past the end with 403 "Access Denied"
+                    break
+                raise
             if r.status_code != 200:
                 raise BseError(f"BSE returned HTTP {r.status_code} for the results list")
             try:
@@ -133,6 +139,8 @@ class BseClient:
             if not raw_rows:
                 break
             items += got
+            if len(raw_rows) < PAGE_SIZE:     # a short page is the last one; do not ask for the next
+                break
         return items
 
     def list_scrips(self) -> list[dict]:
