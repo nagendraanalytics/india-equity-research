@@ -50,4 +50,23 @@ describe("Today page", () => {
     render(<TodayView />);
     expect(await screen.findByRole("alert")).toHaveTextContent(/db down/);
   });
+
+  it("adds a narrated daily briefing with a section each for market, sectors, size, closer look and data", async () => {
+    installFetch({ "GET /stocks": ITEMS, "GET /market/index": INDEX });
+    render(<TodayView />);
+    expect(await screen.findByRole("heading", { name: "Today's briefing" })).toBeInTheDocument();
+    const market = screen.getByTestId("briefing-market");
+    expect(within(market).getByRole("heading", { name: "The market" })).toBeInTheDocument();
+    expect(market).toHaveTextContent("2 are strong, 0 are neutral and 2 are weak");
+    expect(screen.getByTestId("briefing-sectors")).toHaveTextContent("Software led, up 2.0% on average");
+    expect(screen.getByTestId("briefing-watch")).toHaveTextContent("research readings, not instructions");
+    expect(screen.getByTestId("briefing-data")).toHaveTextContent(/not investment advice/i);
+  });
+
+  it("shows no briefing when nothing is scored yet", async () => {
+    installFetch({ "GET /stocks": { ...STOCKS, items: [] }, "GET /market/index": INDEX });
+    render(<TodayView />);
+    await screen.findByText(/not loaded yet/i);
+    expect(screen.queryByRole("heading", { name: "Today's briefing" })).toBeNull();
+  });
 });

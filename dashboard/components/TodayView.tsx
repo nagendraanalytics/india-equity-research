@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 
+import { dailyBriefing } from "../lib/briefing";
 import { breadth, gainersLosers, marketMood, pct, todayHighlights } from "../lib/market";
 import { useApi } from "../lib/useApi";
 import type { StockItem, StocksResponse } from "../lib/types";
@@ -35,6 +36,7 @@ export function TodayView() {
   const mood = marketMood(breadth(rows));
   const points = todayHighlights(rows);
   const { gainers, losers } = gainersLosers(rows, 5);
+  const briefing = dailyBriefing(rows);
   return (
     <section className="td-page sb">
       <div className="sb-head">
@@ -62,6 +64,17 @@ export function TodayView() {
           <p className="td-links"><Link href="/stocks">See all stocks</Link> <Link href="/sectors">See sectors</Link></p>
         </div>
       </div>
+      {briefing.length > 0 ? (
+        <article className="sb-card td-brief" aria-labelledby="td-brief-h">
+          <h2 id="td-brief-h">Today&apos;s briefing</h2>
+          {briefing.map((s) => (
+            <div key={s.id} data-testid={`briefing-${s.id}`}>
+              <h3>{s.title}</h3>
+              {s.paragraphs.map((p, i) => <p key={i}>{p}</p>)}
+            </div>
+          ))}
+        </article>
+      ) : null}
     </section>
   );
 }
