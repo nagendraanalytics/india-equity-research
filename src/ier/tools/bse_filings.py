@@ -1,0 +1,214 @@
+"""BSE quarterly results PDFs, downloaded into each company's folder.
+
+Reads BSE's public corporate-announcements list (category "Result", subcategory "Financial Results") for
+each company's BSE scrip code and saves the attached PDF as
+<local_dir>/<ISIN>/results__<Q#FY##>__<YYYY-MM-DD>.pdf, the layout local_filings already reads. The date is
+the day BSE published the filing, so figures can later be dated by when they were known.
+
+Checked from the Hetzner server on 2026-11-30: api.bseindia.com answered HTTP 200 with the listing for TCS.
+NOT verified: BSE's terms of use for programmatic access and redistribution (see docs/PLACEHOLDERS.md).
+Read-only; the only hosts ever requested are api.bseindia.com and www.bseindia.com; redirects are refused.
+"""
+from __future__ import annotations
+
+import calendar
+import re
+import time
+from datetime import date, datetime, timedelta
+from urllib.parse import urlsplit
+
+import httpx
+
+from ier.tools.nse_filings import _folder, _save, filing_name, looks_like_pdf, quarter_label
+
+LIST_URL = "https://api.bseindia.com/BseIndiaAPI/api/AnnSubCategoryGetData/w"
+FILE_URL = "https://www.bseindia.com/xml-data/corpfiling/AttachLive/{name}"
+HOSTS = {"api.bseindia.com", "www.bseindia.com"}
+WINDOW_DAYS = 180
+MAX_PAGES = 8
+RETRIES = 2
+MAX_BYTES = 20 * 1024 * 1024
+YEARS = 2
+UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+MONTHS = {m.lower(): i for i, m in enumerate(calendar.month_name) if m}
+ENDED = re.compile(r"ended\s+(?:on\s+)?([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})", re.I)
+NAME_OK = re.compile(r"[A-Za-z0-9._-]+\.pdf", re.I)
+
+
+class BseError(Exception):
+    pass
+
+
+class BseBlocked(BseError):
+    """BSE refused the session (HTTP 401/403). Affects every company."""
+
+
+def host_allowed(url: str) -> bool:
+    try:
+        p = urlsplit(url)
+    except ValueError:
+        return False
+    return p.scheme == "https" and (p.hostname or "") in HOSTS
+
+
+def period_from_subject(text: str) -> str | None:
+    m = ENDED.search(text or "")
+    if not m or m.group(1).lower() not in MONTHS:
+        return None
+    try:
+        d = date(int(m.group(3)), MONTHS[m.group(1).lower()], int(m.group(2)))
+    except ValueError:
+        return None
+    return quarter_label(d)
+
+
+def _published(row: dict) -> date | None:
+    try:
+        return datetime.fromisoformat(str(row.get("NEWS_DT") or row.get("DT_TM"))[:19]).date()
+    except ValueError:
+        return None
+
+
+def parse_items(raw) -> list[dict]:
+    """[{period, published, url}] for financial-results filings that have a PDF and a quarter-end date."""
+    rows = raw.get("Table", []) if isinstance(raw, dict) else []
+    out = []
+    for r in rows if isinstance(rows, list) else []:
+        if not isinstance(r, dict) or r.get("SUBCATNAME") != "Financial Results":
+            continue
+        name = str(r.get("ATTACHMENTNAME") or "").strip()
+        period = period_from_subject(str(r.get("NEWSSUB") or r.get("HEADLINE") or ""))
+        pub = _published(r)
+        if not NAME_OK.fullmatch(name) or not period or pub is None:
+            continue
+        out.append({"period": period, "published": pub, "url": FILE_URL.format(name=name)})
+    return out
+
+
+class BseClient:
+    def __init__(self, *, transport=None, min_gap: float = 1.0, sleep=time.sleep, timeout: float = 30.0):
+        self._http = httpx.Client(transport=transport, timeout=timeout, follow_redirects=False,
+                                  headers={"User-Agent": UA, "Referer": "https://www.bseindia.com/",
+                                           "Accept": "application/json, text/plain, */*"})
+        self._gap, self._sleep, self._last = min_gap, sleep, 0.0
+
+    def _get(self, url: str, params: dict | None = None) -> httpx.Response:
+        if not host_allowed(url):
+            raise BseError("off-list host refused")
+        last = "no response"
+        for _ in range(RETRIES + 1):
+            wait = self._gap - (time.monotonic() - self._last)
+            if wait > 0:
+                self._sleep(wait)
+            self._last = time.monotonic()
+            try:
+                r = self._http.get(url, params=params)
+            except httpx.HTTPError as exc:
+                last = f"could not reach BSE: {type(exc).__name__}"
+                continue
+            if 300 <= r.status_code < 400:
+                raise BseError("redirect refused: only the BSE hosts are allowed")
+            if r.status_code in (401, 403):
+                raise BseBlocked(f"BSE refused the request (HTTP {r.status_code})")
+            if r.status_code >= 500:
+                last = f"BSE returned HTTP {r.status_code}"
+                continue
+            return r
+        raise BseError(last)
+
+    def list_results(self, scrip: str, start: date, end: date) -> list[dict]:
+        items: list[dict] = []
+        for page in range(1, MAX_PAGES + 1):
+            r = self._get(LIST_URL, {"pageno": page, "strCat": "Result", "strPrevDate": start.strftime("%Y%m%d"),
+                                     "strScrip": scrip, "strSearch": "P", "strToDate": end.strftime("%Y%m%d"),
+                                     "strType": "C"})
+            if r.status_code != 200:
+                raise BseError(f"BSE returned HTTP {r.status_code} for the results list")
+            try:
+                body = r.json()
+            except ValueError:
+                raise BseError("BSE sent something that is not JSON") from None
+            got = parse_items(body)
+            raw_rows = body.get("Table") if isinstance(body, dict) else None
+            if not raw_rows:
+                break
+            items += got
+        return items
+
+    def download(self, url: str) -> bytes | None:
+        r = self._get(url)
+        if r.status_code != 200 or len(r.content) > MAX_BYTES or not looks_like_pdf(r.content):
+            return None
+        return r.content
+
+
+def _one(client: BseClient, scrip: str, isin: str, local_dir: str, now: datetime) -> dict:
+    rec = {"symbol": scrip, "isin": isin, "kind": "results", "status": "nodata", "files": 0, "error": None}
+    end, floor = now.date(), now.date() - timedelta(days=366 * YEARS)
+    seen: dict[tuple, dict] = {}
+    while end >= floor:
+        start = max(floor, end - timedelta(days=WINDOW_DAYS))
+        for it in client.list_results(scrip, start, end):
+            seen.setdefault((it["period"], it["published"]), it)
+        end = start - timedelta(days=1)
+    if not seen:
+        return rec
+    folder, written, existing, skipped = None, 0, 0, 0
+    for it in sorted(seen.values(), key=lambda i: i["published"]):
+        folder = folder or _folder(local_dir, isin)
+        if folder.is_dir() and any(folder.glob(f"results__{it['period']}__*.pdf")):
+            existing += 1
+            continue
+        body = client.download(it["url"])
+        if body is None:
+            skipped += 1
+            continue
+        _save(folder, filing_name("results", it["period"], it["published"]), body)
+        written += 1
+    rec["files"] = written
+    if written:
+        rec["status"] = "written"
+    elif existing:
+        rec["status"] = "unchanged"
+    else:
+        rec["status"], rec["error"] = "error", "attachment not downloadable (too large or not a PDF)"
+    return rec
+
+
+def update_filings_for(pairs: dict[str, str], client: BseClient, local_dir: str, *, now: datetime) -> list[dict]:
+    """pairs: {BSE scrip code: ISIN}. A refusal by BSE ends the run; the rest come back `blocked`."""
+    out, blocked = [], None
+    for scrip, isin in pairs.items():
+        if blocked:
+            out.append({"symbol": scrip, "isin": isin, "kind": "results", "status": "blocked", "files": 0, "error": blocked})
+            continue
+        try:
+            out.append(_one(client, scrip, isin, local_dir, now))
+        except BseBlocked as exc:
+            blocked = str(exc)
+            out.append({"symbol": scrip, "isin": isin, "kind": "results", "status": "blocked", "files": 0, "error": blocked})
+        except (BseError, OSError) as exc:
+            out.append({"symbol": scrip, "isin": isin, "kind": "results", "status": "error", "files": 0, "error": str(exc)})
+    return out
+
+
+def update_filings(session, client: BseClient, local_dir: str, *, now: datetime, symbols: list[str] | None = None) -> list[dict]:
+    from sqlalchemy import select
+
+    from ier.db.models import Instrument
+    q = select(Instrument).where(Instrument.nse_code.is_not(None)).order_by(Instrument.nse_code)
+    wanted = [s.strip().upper() for s in (symbols or []) if s.strip()]
+    if wanted:
+        q = q.where(Instrument.nse_code.in_(wanted))
+    pairs, results = {}, []
+    for inst in session.scalars(q):
+        if not inst.bse_code:
+            results.append({"symbol": inst.nse_code, "isin": inst.isin, "kind": "results", "status": "error",
+                            "files": 0, "error": "no BSE code on this company"})
+        else:
+            pairs[inst.bse_code] = inst.isin
+    res = update_filings_for(pairs, client, local_dir, now=now)
+    names = {i.bse_code: i.nse_code for i in session.scalars(select(Instrument).where(Instrument.bse_code.in_(list(pairs))))} if pairs else {}
+    for r in res:
+        r["symbol"] = names.get(r["symbol"], r["symbol"])
+    return results + res

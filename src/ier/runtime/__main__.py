@@ -216,6 +216,24 @@ def _tapetide_financials(args, factory, *, client=None) -> int:
     return 1 if any(r["status"] == "error" for r in results) else 0
 
 
+def _bse_filings(args, factory, *, client=None, now_fn=None) -> int:
+    """`bse-filings`: download missing quarterly results PDFs from BSE into each company's folder.
+    Read-only; prints one line per company."""
+    from ier.tools import bse_filings, exchange_filings
+    now_fn = now_fn or (lambda: datetime.now(timezone.utc))
+    local_dir = exchange_filings.load_config().get("local_dir")
+    if not local_dir:
+        sys.exit("error: set local_dir in src/ier/tools/config/exchange_filings.yaml first")
+    Path(local_dir).expanduser().mkdir(parents=True, exist_ok=True)
+    symbols = [s for s in args.symbols.split(",") if s.strip()] if args.symbols else None
+    with factory() as s:
+        results = bse_filings.update_filings(s, client or bse_filings.BseClient(), local_dir, now=now_fn(), symbols=symbols)
+    for r in results:
+        tail = r["error"] or f"{r['files']} new file(s)"
+        print(f"{r['symbol']:<12} {r['isin'] or '-':<13} {r['status']:<9} {tail}")
+    return 1 if any(r["status"] in ("blocked", "error") for r in results) else 0
+
+
 def _nse_filings(args, factory, *, client=None, now_fn=None) -> int:
     """`nse-filings`: download missing quarterly results and annual reports from NSE into each company's
     folder, once or every --loop minutes. Read-only; prints one line per company and kind."""
@@ -308,6 +326,8 @@ def _parser() -> argparse.ArgumentParser:
     nfl.add_argument("--symbols", default=None, help="comma-separated NSE symbols (default: every company with an NSE code)")
     nfl.add_argument("--kind", choices=("results", "annual", "all"), default="all", help="which filings to fetch (default: all)")
     nfl.add_argument("--loop", type=float, default=None, metavar="MINUTES", help="repeat every MINUTES (at least 5) until Ctrl-C")
+    bsf = sub.add_parser("bse-filings", help="download quarterly results PDFs from BSE into each company's folder")
+    bsf.add_argument("--symbols", default=None, help="comma-separated NSE symbols (default: every company with an NSE code)")
     tpf = sub.add_parser("tapetide-financials", help="load quarterly results, ratios and shareholding from the Tapetide API as Facts")
     tpf.add_argument("--symbols", default=None, help="comma-separated NSE symbols (default: every company with an NSE code)")
     pt = sub.add_parser("purge-tier3", help="delete Facts from Tier 3 sources (dry run unless --apply)")
@@ -416,6 +436,8 @@ def main(argv: list[str] | None = None, *, session_factory: Callable[[], Session
         return zerodha.login_flow(os.environ, zerodha.load_config())
     elif args.command == "kite-prices":
         return _kite_prices(args, factory)
+    elif args.command == "bse-filings":
+        return _bse_filings(args, factory)
     elif args.command == "tapetide-financials":
         return _tapetide_financials(args, factory)
     elif args.command == "nse-prices":

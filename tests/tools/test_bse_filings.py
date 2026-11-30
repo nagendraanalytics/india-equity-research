@@ -1,0 +1,100 @@
+from datetime import date, datetime, timezone
+
+import httpx
+import pytest
+from sqlalchemy import select
+
+from ier.db.models import Instrument
+from ier.tools import bse_filings as bf
+
+NOW = datetime(2026, 11, 30, 8, 0, tzinfo=timezone.utc)
+PDF = b"%PDF-1.7\n" + b"x" * 100
+
+
+def row(sub="Financial Results", head="Financial Results for the quarter and six-month period ended September 30, 2026",
+        att="aaa.pdf", dt="2026-10-08T15:43:50.523"):
+    return {"SCRIP_CD": 532540, "NEWSSUB": head, "HEADLINE": head, "DT_TM": dt, "NEWS_DT": dt, "SUBCATNAME": sub,
+            "ATTACHMENTNAME": att, "PDFFLAG": 1, "Fld_Attachsize": 1000}
+
+
+def test_period_comes_from_the_quarter_end_date_in_the_subject():
+    assert bf.period_from_subject("Financial Results for the quarter ended June 30, 2026") == "Q1FY27"
+    assert bf.period_from_subject("Results For The Quarter And Six-Month Period Ended September 30, 2026 And Dividend") == "Q2FY27"
+    assert bf.period_from_subject("Audited results for the year ended March 31, 2026") == "Q4FY26"
+    assert bf.period_from_subject("Intimation of board meeting") is None
+
+
+def test_parse_keeps_only_financial_results_with_a_pdf_and_a_period():
+    raw = {"Table": [row(), row(sub="Board Meeting"), row(att=""), row(head="Financial Results (revised)"), "junk"]}
+    got = bf.parse_items(raw)
+    assert got == [{"period": "Q2FY27", "published": date(2026, 10, 8),
+                    "url": "https://www.bseindia.com/xml-data/corpfiling/AttachLive/aaa.pdf"}]
+
+
+def test_attachment_names_cannot_escape_the_allowed_path():
+    assert bf.parse_items({"Table": [row(att="../../x.pdf")]}) == []
+    assert bf.parse_items({"Table": [row(att="a/b.pdf")]}) == []
+
+
+def make_client(log=None, listing=None, pdf=PDF, status=200):
+    def handler(req: httpx.Request) -> httpx.Response:
+        if log is not None:
+            log.append(str(req.url))
+        if req.url.host == "api.bseindia.com":
+            if status != 200:
+                return httpx.Response(status)
+            page = int(req.url.params.get("pageno", 1))
+            return httpx.Response(200, json={"Table": (listing if listing is not None else [row()]) if page == 1 else []})
+        return httpx.Response(200, content=pdf)
+    return bf.BseClient(transport=httpx.MockTransport(handler), min_gap=0, sleep=lambda s: None)
+
+
+def test_update_writes_pdf_in_the_filings_layout_and_second_run_changes_nothing(tmp_path):
+    c = make_client()
+    r = bf.update_filings_for({"532540": "INE467B01029"}, c, str(tmp_path), now=NOW)
+    assert r[0]["status"] == "written" and r[0]["files"] == 1
+    assert (tmp_path / "INE467B01029" / "results__Q2FY27__2026-10-08.pdf").read_bytes() == PDF
+    r2 = bf.update_filings_for({"532540": "INE467B01029"}, c, str(tmp_path), now=NOW)
+    assert r2[0]["status"] == "unchanged"
+
+
+def test_non_pdf_download_is_not_saved(tmp_path):
+    r = bf.update_filings_for({"532540": "INE467B01029"}, make_client(pdf=b"<html>no</html>"), str(tmp_path), now=NOW)
+    assert r[0]["status"] == "error" and not list(tmp_path.rglob("*.pdf"))
+
+
+def test_blocked_session_ends_the_run(tmp_path):
+    r = bf.update_filings_for({"532540": "A" * 12, "500325": "B" * 12}, make_client(status=403), str(tmp_path), now=NOW)
+    assert [x["status"] for x in r] == ["blocked", "blocked"]
+
+
+def test_requests_only_go_to_bse_hosts_and_redirects_are_refused():
+    c = bf.BseClient(transport=httpx.MockTransport(lambda r: httpx.Response(302, headers={"location": "https://evil.example/"})),
+                     min_gap=0, sleep=lambda s: None)
+    with pytest.raises(bf.BseError):
+        c.list_results("532540", date(2026, 10, 1), date(2026, 11, 30))
+    assert not bf.host_allowed("https://evil.example/a.pdf") and bf.host_allowed("https://www.bseindia.com/a.pdf")
+
+
+def test_company_without_a_bse_code_is_reported_not_crashed(session, tmp_path):
+    session.add_all([Instrument(isin="INE467B01029", nse_code="TCS", bse_code="532540", name="TCS"),
+                     Instrument(isin="INE000000001", nse_code="NOBSE", name="No BSE")])
+    session.flush()
+    res = bf.update_filings(session, make_client(), str(tmp_path), now=NOW)
+    by = {r["symbol"]: r for r in res}
+    assert by["TCS"]["status"] == "written" and by["NOBSE"]["status"] == "error" and "BSE code" in by["NOBSE"]["error"]
+
+
+def test_runtime_command_prints_one_line_per_company(session, tmp_path, capsys, monkeypatch):
+    from ier.runtime import __main__ as rt
+    from ier.tools import exchange_filings
+    monkeypatch.setattr(exchange_filings, "load_config", lambda *a, **k: {"local_dir": str(tmp_path)})
+    session.add(Instrument(isin="INE467B01029", nse_code="TCS", bse_code="532540", name="TCS"))
+    session.commit()
+
+    class F:
+        def __enter__(self): return session
+        def __exit__(self, *a): return False
+    code = rt._bse_filings(type("A", (), {"symbols": "tcs"})(), lambda: F(), client=make_client(), now_fn=lambda: NOW)
+    out = capsys.readouterr().out
+    assert code == 0 and "TCS" in out and "written" in out
