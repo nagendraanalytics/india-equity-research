@@ -180,10 +180,11 @@ def complete(
     if role not in ROLES:
         raise ValueError(f"unknown role {role!r}; expected one of {ROLES}")
     cfg = config or load_config()
-    model = cfg["models"][role]
+    # the server can switch provider without a code change: IER_LLM_BASE_URL, IER_LLM_MODEL_<ROLE>
+    model = os.environ.get(f"IER_LLM_MODEL_{role.upper()}") or cfg["models"][role]
     if client is None:
         client = openai.OpenAI(
-            base_url=cfg["base_url"],
+            base_url=os.environ.get("IER_LLM_BASE_URL") or cfg["base_url"],
             # hosted OpenAI-compatible providers need a key; local Ollama/vLLM ignore it
             api_key=os.environ.get("IER_LLM_API_KEY") or "not-needed",
             timeout=float(cfg.get("timeout_seconds", DEFAULT_TIMEOUT_SECONDS)),

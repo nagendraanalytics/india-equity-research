@@ -322,3 +322,19 @@ def test_rate_limit_without_hint_or_too_long_or_too_often_raises(session, clock,
         complete("extract", "p", Out, "run-3", session=session, client=many, clock=clock,
                  config=cfg, sleep=slept.append)
     assert len(slept) == router.MAX_RATE_WAITS
+
+
+def test_env_overrides_the_endpoint_and_model_names(session, clock, cfg, monkeypatch):
+    seen, fake = {}, FakeClient(clock, ['{"answer": "c"}'])
+
+    class Spy:
+        def __init__(self, **kw):
+            seen.update(kw)
+            self.chat = fake.chat
+
+    monkeypatch.setattr(router.openai, "OpenAI", Spy)
+    monkeypatch.setenv("IER_LLM_BASE_URL", "https://openrouter.ai/api/v1")
+    monkeypatch.setenv("IER_LLM_MODEL_EXTRACT", "vendor/tiny")
+    complete("extract", "hi", Out, "r3", session=session, clock=clock, config=cfg)
+    assert seen["base_url"] == "https://openrouter.ai/api/v1"
+    assert fake.calls[0]["model"] == "vendor/tiny"
