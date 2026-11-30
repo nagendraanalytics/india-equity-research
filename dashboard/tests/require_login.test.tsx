@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RequireLogin } from "../components/RequireLogin";
+import { setToken } from "../lib/auth";
 import { installFetch } from "./helpers";
 
 const nav = vi.hoisted(() => ({ path: "/today", replace: vi.fn() }));
@@ -41,5 +42,17 @@ describe("login required", () => {
     render(<RequireLogin><p>market data</p></RequireLogin>);
     await waitFor(() => expect(nav.replace).toHaveBeenCalledWith("/login"));
     expect(screen.queryByText("market data")).toBeNull();
+  });
+
+  it("does not bounce a person back to the login page while their new login is being confirmed", async () => {
+    nav.path = "/login";
+    installFetch({ "GET /auth/me": ME });
+    const { rerender } = render(<RequireLogin><p>market data</p></RequireLogin>);
+    await screen.findByText("market data");               // the login page itself
+    setToken("tok");                                       // the form signs in...
+    nav.path = "/watchlist";                               // ...and moves on at once
+    rerender(<RequireLogin><p>market data</p></RequireLogin>);
+    expect(await screen.findByText("market data")).toBeInTheDocument();
+    expect(nav.replace).not.toHaveBeenCalled();
   });
 });

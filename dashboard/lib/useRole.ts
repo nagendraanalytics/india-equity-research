@@ -15,6 +15,7 @@ export function useRole(): Role {
     let live = true;
     const check = () => {
       if (getToken() === null) { setRole("signed-out"); return; }
+      setRole("loading");        // a fresh login is not "signed out" while the server confirms it
       apiGet<Me>("/auth/me").then(
         (me) => live && setRole(me.role === "admin" ? "admin" : "customer"),
         () => live && setRole("signed-out"),
