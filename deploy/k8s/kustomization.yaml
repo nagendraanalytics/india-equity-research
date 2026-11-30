@@ -21,6 +21,6 @@ resources:
 # The release workflow rewrites these tags to the commit it just built (see .github/workflows/release.yml).
 images:
   - name: ghcr.io/nagendraanalytics/ier-api
-    newTag: 5e0f3f43904587f85d11894f954df340b4f05386
+    newTag: 19a30d4d418f791139595d58953abbea52802b8c
   - name: ghcr.io/nagendraanalytics/ier-dashboard
-    newTag: 5e0f3f43904587f85d11894f954df340b4f05386
+    newTag: 19a30d4d418f791139595d58953abbea52802b8c
