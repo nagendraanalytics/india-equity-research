@@ -151,7 +151,7 @@ def settled_watermark(s: Session, grace: float) -> int:
 def create_app(session_factory: Callable[[], Session] | None = None, *, poll_interval: float = 0.5,
                keepalive_interval: float = 15.0, gap_grace: float = 2.0,
                today: Callable[[], date] = date.today, config: dict | None = None,
-               admin_guard: bool = True) -> FastAPI:
+               admin_guard: bool = True, login_required: bool = True) -> FastAPI:
     """Build the API. `session_factory` (default: ier.db.session.get_session, resolved on first
     use so importing needs no database) is called per request / per stream poll."""
     cfg = {**load_api_config(), **(config or {})}
@@ -211,6 +211,20 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
                 raise HTTPException(401, "log in to continue")
             if user.role != "admin":
                 raise HTTPException(403, "this area is for administrators")
+
+    def gate(request: Request, authorization: str | None = Header(default=None),
+             x_ier_token: str | None = Header(default=None)) -> None:
+        """Every route needs a signed-in user except sign-up/log-in and the stream (which checks
+        its own ?token=). Short session: nothing is held open while the request runs."""
+        path = request.url.path
+        if request.method == "OPTIONS" or path.startswith("/auth/") or path == "/stream":
+            return
+        with session_factory() as s:
+            if user_for(s, bearer_token(authorization, x_ier_token)) is None:
+                raise HTTPException(401, "log in to continue")
+
+    if login_required:
+        app.router.dependencies.append(Depends(gate))
 
     admin = [Depends(require_admin)] if admin_guard else []
     admin_stream = [Depends(stream_admin)] if admin_guard else []
@@ -627,13 +641,16 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
                 "role": user.role}
 
     @app.post("/auth/signup", response_model=S.SessionOut)
-    def signup(body: S.Credentials, s: Session = Depends(db)):
+    def signup(body: S.SignupIn, s: Session = Depends(db)):
+        if not body.accepted_terms:
+            raise HTTPException(422, "please accept the terms to create an account")
         email = clean_email(body.email)
         if len(body.password) < A.MIN_PASSWORD:
             raise HTTPException(422, f"password must be at least {A.MIN_PASSWORD} characters")
         if s.scalar(select(User.id).where(User.email == email)) is not None:
             raise HTTPException(409, "an account with this email already exists")
-        user = User(email=email, password_hash=A.hash_password(body.password))
+        user = User(email=email, password_hash=A.hash_password(body.password),
+                    terms_accepted_at=datetime.now(timezone.utc))
         s.add(user)
         s.flush()
         return open_session(s, user)

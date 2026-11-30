@@ -9,7 +9,7 @@ PW = "correct horse"
 
 
 def signup(client, email="a@example.com", pw=PW):
-    return client.post("/auth/signup", json={"email": email, "password": pw})
+    return client.post("/auth/signup", json={"email": email, "password": pw, "accepted_terms": True})
 
 
 def bearer(token):

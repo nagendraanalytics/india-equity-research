@@ -18,6 +18,7 @@ def make_app(factory):  # noqa: F811
         kw.setdefault("poll_interval", 0.01)
         kw.setdefault("today", lambda: TODAY)
         kw.setdefault("admin_guard", False)     # the older tests call admin routes anonymously
+        kw.setdefault("login_required", False)  # ...and customer routes without signing in
         return create_app(session_factory=factory, **kw)
     return make
 

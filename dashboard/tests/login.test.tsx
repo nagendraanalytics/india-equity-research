@@ -44,9 +44,24 @@ describe("login page", () => {
     render(<LoginView />);
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
     fill("a@example.com", "correct horse");
+    fireEvent.click(screen.getByRole("checkbox", { name: /not investment advice/i }));
     fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
     await waitFor(() => expect(getToken()).toBe("tok123"));
     expect(log).toContain("POST /auth/signup");
+  });
+
+  it("asks for consent before an account can be created and sends it with the sign-up", async () => {
+    let body: any = null;
+    installFetch({ "POST /auth/signup": (_u: URL, init?: RequestInit) => { body = JSON.parse(String(init?.body)); return session; } });
+    render(<LoginView />);
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+    expect(screen.getByRole("checkbox", { name: /not investment advice/i })).toBeRequired();
+    expect(screen.getByRole("checkbox", { name: /not investment advice/i })).not.toBeChecked();
+    fill("a@example.com", "correct horse");
+    fireEvent.click(screen.getByRole("checkbox", { name: /not investment advice/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Sign up" }));
+    await waitFor(() => expect(body).not.toBeNull());
+    expect(body).toEqual({ email: "a@example.com", password: "correct horse", accepted_terms: true });
   });
 
   it("shows the server's reason and keeps you on the page when it fails", async () => {

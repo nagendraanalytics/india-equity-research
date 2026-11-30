@@ -257,6 +257,10 @@ class Credentials(BaseModel):
     password: str
 
 
+class SignupIn(Credentials):
+    accepted_terms: bool = False
+
+
 class UserOut(BaseModel):
     id: int
     email: str
