@@ -27,6 +27,7 @@ HOSTS = {"api.bseindia.com", "www.bseindia.com"}
 WINDOW_DAYS = 180
 MAX_PAGES = 8
 RETRIES = 2
+THROTTLE_PAUSE = 5.0   # seconds to wait after a 400/429 from BSE
 PAGE_SIZE = 50    # rows BSE returns per page of the announcements list
 MAX_BYTES = 20 * 1024 * 1024
 YEARS = 2
@@ -126,8 +127,11 @@ class BseClient:
                 raise BseError("redirect refused: only the BSE hosts are allowed")
             if r.status_code in (401, 403):
                 raise BseBlocked(f"BSE refused the request (HTTP {r.status_code})")
-            if r.status_code >= 500:
+            if r.status_code >= 500 or r.status_code in (400, 429):
+                # 400/429 come back when BSE throttles a long run; pause, then try again
                 last = f"BSE returned HTTP {r.status_code}"
+                if r.status_code in (400, 429):
+                    self._sleep(THROTTLE_PAUSE)
                 continue
             return r
         raise BseError(last)
@@ -172,6 +176,8 @@ class BseClient:
 
     def download(self, url: str) -> bytes | None:
         r = self._get(url)
+        if r.status_code == 404 and "/AttachLive/" in url:
+            r = self._get(url.replace("/AttachLive/", "/AttachHis/"))   # older filings are only on AttachHis
         if r.status_code != 200 or len(r.content) > MAX_BYTES or not looks_like_pdf(r.content):
             return None
         return r.content

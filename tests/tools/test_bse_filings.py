@@ -185,3 +185,30 @@ def test_a_skipped_attachment_is_reported_even_when_others_were_written(tmp_path
     res = bf.update_filings_for({"532540": "INE467B01029"}, c, str(tmp_path), now=NOW)
     assert res[0]["status"] == "written" and res[0]["files"] == 1
     assert "1" in res[0]["error"] and "not downloadable" in res[0]["error"]
+
+
+def test_an_old_attachment_missing_on_attachlive_is_fetched_from_attachhis():
+    seen = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        seen.append(req.url.path)
+        return httpx.Response(404, text="<html>nf</html>") if "/AttachLive/" in req.url.path else httpx.Response(200, content=PDF)
+    c = bf.BseClient(transport=httpx.MockTransport(handler), min_gap=0, sleep=lambda s: None)
+    assert c.download("https://www.bseindia.com/xml-data/corpfiling/AttachLive/old.pdf") == PDF
+    assert seen == ["/xml-data/corpfiling/AttachLive/old.pdf", "/xml-data/corpfiling/AttachHis/old.pdf"]
+
+
+def test_a_missing_file_on_both_paths_is_skipped_not_fatal():
+    c = bf.BseClient(transport=httpx.MockTransport(lambda r: httpx.Response(404)), min_gap=0, sleep=lambda s: None)
+    assert c.download("https://www.bseindia.com/xml-data/corpfiling/AttachLive/gone.pdf") is None
+
+
+def test_a_throttled_400_is_retried_with_a_pause_then_succeeds():
+    calls, pauses = [], []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        calls.append(1)
+        return httpx.Response(400) if len(calls) == 1 else httpx.Response(200, json={"Table": []})
+    c = bf.BseClient(transport=httpx.MockTransport(handler), min_gap=0, sleep=pauses.append)
+    assert c.list_results("500875", date(2026, 6, 4), date(2026, 11, 30)) == []
+    assert len(calls) == 2 and max(pauses) >= 2
