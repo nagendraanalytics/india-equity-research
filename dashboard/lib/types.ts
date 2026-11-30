@@ -166,3 +166,7 @@ export interface CorporateResponse {
   links: Array<{ relation: string; related_name: string; ownership_pct: number | null; note: string | null; source_url: string | null }>;
   events: Array<{ kind: string; status: string; title: string; event_date: string | null; source_url: string | null }>;
 }
+
+export interface MarketEventsResponse {
+  items: Array<{ isin: string; name: string; sector: string | null; kind: string; status: string; title: string; event_date: string | null; source_url: string | null }>;
+}

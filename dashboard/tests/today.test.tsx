@@ -113,4 +113,19 @@ describe("Today page", () => {
     expect(within(sectors).getAllByRole("row").length).toBeGreaterThan(1);
     expect(within(sectors).getByRole("link", { name: "Software" })).toHaveAttribute("href", "/stocks?sector=Software");
   });
+
+  it("lists recent corporate actions with a link to each company, and hides the card when there are none", async () => {
+    const events = { items: [{ isin: "A", name: "Alpha Ltd", sector: "Software", kind: "open_offer", status: "pending", title: "Open offer by Globex", event_date: "2026-11-28", source_url: null }] };
+    installFetch({ "GET /stocks": ITEMS, "GET /market/index": INDEX, "GET /market/events": events });
+    const { unmount } = render(<TodayView />);
+    const card = await screen.findByTestId("today-events");
+    expect(within(card).getByRole("link", { name: "Alpha Ltd" })).toHaveAttribute("href", "/stocks/A");
+    expect(card).toHaveTextContent(/open offer/i);
+    expect(card).toHaveTextContent(/pending/i);
+    unmount();
+    installFetch({ "GET /stocks": ITEMS, "GET /market/index": INDEX, "GET /market/events": { items: [] } });
+    render(<TodayView />);
+    await screen.findByTestId("today-research");
+    expect(screen.queryByTestId("today-events")).not.toBeInTheDocument();
+  });
 });

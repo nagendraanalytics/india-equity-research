@@ -136,11 +136,12 @@ class BseClient:
             return r
         raise BseError(last)
 
-    def list_results(self, scrip: str, start: date, end: date) -> list[dict]:
-        items: list[dict] = []
+    def _rows(self, scrip: str, start: date, end: date, category: str) -> list[dict]:
+        """Every announcement row BSE lists for one scrip and category, page by page."""
+        rows: list[dict] = []
         for page in range(1, MAX_PAGES + 1):
             try:
-                r = self._get(LIST_URL, {"pageno": page, "strCat": "Result", "strPrevDate": start.strftime("%Y%m%d"),
+                r = self._get(LIST_URL, {"pageno": page, "strCat": category, "strPrevDate": start.strftime("%Y%m%d"),
                                          "strScrip": scrip, "strSearch": "P", "strToDate": end.strftime("%Y%m%d"),
                                          "strType": "C"})
             except BseBlocked:
@@ -148,19 +149,25 @@ class BseClient:
                     break
                 raise
             if r.status_code != 200:
-                raise BseError(f"BSE returned HTTP {r.status_code} for the results list")
+                raise BseError(f"BSE returned HTTP {r.status_code} for the announcements list")
             try:
                 body = r.json()
             except ValueError:
                 raise BseError("BSE sent something that is not JSON") from None
-            got = parse_items(body)
             raw_rows = body.get("Table") if isinstance(body, dict) else None
             if not raw_rows:
                 break
-            items += got
+            rows += [x for x in raw_rows if isinstance(x, dict)]
             if len(raw_rows) < PAGE_SIZE:     # a short page is the last one; do not ask for the next
                 break
-        return items
+        return rows
+
+    def list_results(self, scrip: str, start: date, end: date) -> list[dict]:
+        return parse_items({"Table": self._rows(scrip, start, end, "Result")})
+
+    def list_announcements(self, scrip: str, start: date, end: date) -> list[dict]:
+        """Raw rows of every announcement category for one scrip."""
+        return self._rows(scrip, start, end, "-1")
 
     def list_scrips(self) -> list[dict]:
         """BSE's list of active equity scrips: [{SCRIP_CD, ISIN_NUMBER, ...}]."""

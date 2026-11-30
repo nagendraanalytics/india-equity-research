@@ -1021,3 +1021,20 @@ def test_corporate_endpoint_lists_links_events_and_status_and_closed_companies_l
     assert "Beta Ltd" not in names and "Alpha Ltd" in names
     assert client.get(f"/stocks/{w['isin_b']}").status_code == 200   # its own page still opens
     assert "Beta Ltd" in [i["name"] for i in client.get("/stocks?include_closed=true").json()["items"]]
+
+
+def test_market_events_lists_recent_corporate_actions_newest_first_and_skips_old_ones(client, factory):
+    from ier.db.models import CorporateEvent
+    w = world(factory)
+
+    def go(s):
+        s.add_all([
+            CorporateEvent(instrument_id=w["a"], kind="merger", status="pending", title="Alpha merger", event_date=TODAY - timedelta(days=2)),
+            CorporateEvent(instrument_id=w["b"], kind="open_offer", status="pending", title="Beta open offer", event_date=TODAY - timedelta(days=1)),
+            CorporateEvent(instrument_id=w["c"], kind="acquisition", status="completed", title="Old deal", event_date=TODAY - timedelta(days=90)),
+        ])
+    commit(factory, go)
+    body = client.get("/market/events?days=30").json()
+    assert [e["title"] for e in body["items"]] == ["Beta open offer", "Alpha merger"]
+    assert body["items"][0]["name"] == "Beta Ltd" and body["items"][0]["isin"] == w["isin_b"]
+    assert client.get("/market/events?days=0").status_code == 422

@@ -745,6 +745,17 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
         return {**stock_item(r), "agent_id": agent_id, "sub_scores": r.sub_scores,
                 "benefits": r.benefits, "risks": r.risks, "red_flags": r.red_flags, "signal": sig}
 
+    @app.get("/market/events", response_model=S.MarketEventsOut)
+    def market_events(days: int = Query(30, ge=1, le=365), s: Session = Depends(db)):
+        """Corporate actions (mergers, offers, delistings...) recorded in the last `days` days, newest first."""
+        since = today() - timedelta(days=days)
+        rows = s.execute(
+            select(CorporateEvent, Instrument).join(Instrument, Instrument.id == CorporateEvent.instrument_id)
+            .where(CorporateEvent.event_date >= since)
+            .order_by(CorporateEvent.event_date.desc(), CorporateEvent.id.desc()).limit(100)).all()
+        return {"items": [{"isin": i.isin, "name": i.name, "sector": i.sector, "kind": e.kind, "status": e.status,
+                           "title": e.title, "event_date": e.event_date, "source_url": e.source_url} for e, i in rows]}
+
     @app.get("/stocks/{isin}/corporate", response_model=S.CorporateOut)
     def stock_corporate(isin: str, s: Session = Depends(db)):
         """Foreign parent and other group ties, corporate events (mergers, offers) and listing status."""

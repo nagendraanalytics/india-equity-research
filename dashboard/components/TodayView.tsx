@@ -4,7 +4,7 @@ import Link from "next/link";
 import { dailyBriefing, watchlistBriefing } from "../lib/briefing";
 import { breadth, gainersLosers, marketMood, pct, researchSnapshot, scoreLeaders, sectorScorecard, todayHighlights } from "../lib/market";
 import { useApi } from "../lib/useApi";
-import type { StockItem, StocksResponse, WatchlistResponse } from "../lib/types";
+import type { MarketEventsResponse, StockItem, StocksResponse, WatchlistResponse } from "../lib/types";
 import { Avatar, Help, IndexCard } from "./board";
 import { ErrorBox, Loading } from "./ui";
 
@@ -50,6 +50,7 @@ function Scores({ title, rows, testid }: { title: string; rows: StockItem[]; tes
 export function TodayView() {
   const res = useApi<StocksResponse>("/stocks");
   const wl = useApi<WatchlistResponse>("/watchlist");
+  const ev = useApi<MarketEventsResponse>("/market/events", { days: "30" });
   if (res.state === "loading") return <Loading what="today's market" />;
   if (res.state === "error") return <ErrorBox message={res.message} />;
   const rows = res.data.items;
@@ -98,6 +99,21 @@ export function TodayView() {
         <Scores title="Highest long-term scores" rows={leaders.top} testid="today-top-scores" />
         <Scores title="Lowest long-term scores" rows={leaders.bottom} testid="today-bottom-scores" />
       </div>
+      {ev.state === "ok" && ev.data.items.length > 0 ? (
+        <div className="sb-card td-brief" data-testid="today-events">
+          <h2>Corporate actions, last 30 days</h2>
+          <p className="muted">Mergers, offers, acquisitions and delistings picked up from exchange announcements. A headline is not a confirmed outcome; open the company to read the source.</p>
+          <ul className="td-list">
+            {ev.data.items.slice(0, 8).map((e, i) => (
+              <li key={i}>
+                <Avatar name={e.name} />
+                <span><Link href={`/stocks/${encodeURIComponent(e.isin)}`}>{e.name}</Link><small>{e.kind.replace(/_/g, " ")} ({e.status}) · {e.title}</small></span>
+                <b>{e.event_date ?? ""}</b>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {sectorRows.length > 0 ? (
         <div className="sb-card td-brief" data-testid="today-sector-scores">
           <h2>Sector scorecard</h2>

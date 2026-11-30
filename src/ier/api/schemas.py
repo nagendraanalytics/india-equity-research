@@ -341,6 +341,21 @@ class CorporateOut(BaseModel):
     events: list[CorporateEventOut]
 
 
+class MarketEventOut(BaseModel):
+    isin: str
+    name: str
+    sector: str | None
+    kind: str
+    status: str
+    title: str
+    event_date: date | None
+    source_url: str | None
+
+
+class MarketEventsOut(BaseModel):
+    items: list[MarketEventOut]
+
+
 class Driver(BaseModel):
     metric: str
     sub_score: str

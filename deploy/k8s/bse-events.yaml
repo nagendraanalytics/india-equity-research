@@ -1,0 +1,36 @@
+# Reads BSE's corporate announcements for every company every weekday evening and records mergers, demergers,
+# acquisitions, open offers, delistings and stake sales as corporate events (python -m ier.runtime bse-events).
+# 20:00 IST (14:30 UTC), Monday to Friday. It only records events; listing status is changed by a person.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: bse-events
+spec:
+  schedule: "30 14 * * 1-5"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        spec:
+          restartPolicy: Never
+          imagePullSecrets:
+            - name: ghcr-pull
+          securityContext:
+            runAsUser: 65534
+            runAsGroup: 65534
+          containers:
+            - name: bse-events
+              image: ghcr.io/nagendraanalytics/ier-api
+              command: ["python", "-m", "ier.runtime", "bse-events", "--days", "3"]
+              env:
+                - name: HOME
+                  value: /tmp
+              envFrom:
+                - secretRef:
+                    name: ier-secrets
+              resources:
+                requests: {memory: 128Mi, cpu: 50m}
+                limits: {memory: 256Mi}
