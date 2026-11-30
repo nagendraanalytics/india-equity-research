@@ -1,5 +1,6 @@
-import { CAP_COLS, breadth, capLabel, marketMood, pct, sectorPriceStats, strongestWeakest } from "./market";
-import type { StockItem } from "./types";
+import { CAP_COLS, STRONG_AT, WEAK_AT, breadth, capLabel, marketMood, pct, sectorPriceStats, strongestWeakest } from "./market";
+import type { HistoryPoint, StockDetail, StockItem, WatchlistItem } from "./types";
+import { firstItems } from "./verdict";
 
 export type BriefingSection = { id: "market" | "sectors" | "size" | "watch" | "data"; title: string; paragraphs: string[] };
 
@@ -92,4 +93,75 @@ export function dailyBriefing(items: StockItem[]): BriefingSection[] {
   const hasData = items.some((s) => s.price_long_score !== null || s.chg_1d_pct !== null || s.chg_1m_pct !== null);
   if (!hasData) return [];
   return [market(items), sectors(items), size(items), watch(items), data(items)].filter((s): s is BriefingSection => s !== null);
+}
+
+/** How the stocks a person follows did on the latest close and whether their research view moved. Empty for an empty list. */
+export function watchlistBriefing(items: WatchlistItem[], marketAvg1d: number | null): string[] {
+  if (items.length === 0) return [];
+  const out: string[] = [];
+  const day = items.map((i) => i.chg_1d_pct).filter((v): v is number => v !== null);
+  if (day.length > 0) {
+    const up = day.filter((v) => v > 0).length, down = day.filter((v) => v < 0).length;
+    out.push(`You follow ${items.length} ${items.length === 1 ? "stock" : "stocks"}. ${up} rose and ${down} fell on the latest close, and your list moved ${pct(mean(day))} on average${marketAvg1d !== null ? `, against ${pct(marketAvg1d)} for all tracked companies` : ""}.`);
+  } else {
+    out.push(`You follow ${items.length} ${items.length === 1 ? "stock" : "stocks"}. None has a daily price change yet.`);
+  }
+  const moved = items.filter((i) => i.change !== "unchanged");
+  out.push(moved.length === 0
+    ? "None of your stocks changed its research view since the last update."
+    : `Since the last update: ${[...moved].sort((a, b) => (a.change === b.change ? 0 : a.change === "improved" ? -1 : 1))
+      .map((i) => `${i.name} ${i.change} from ${i.previous_rating ?? "no rating"} to ${i.rating ?? "no rating"}`).join("; ")}.`);
+  const withMove = items.filter((i) => i.chg_1d_pct !== null);
+  if (withMove.length > 0) {
+    const big = [...withMove].sort((a, b) => Math.abs(b.chg_1d_pct as number) - Math.abs(a.chg_1d_pct as number) || a.name.localeCompare(b.name))[0];
+    out.push(`Biggest move in your list: ${big.name} (${pct(big.chg_1d_pct)}).`);
+  }
+  const scored = items.filter((i) => i.price_long_score !== null);
+  if (scored.length >= 2) {
+    const sorted = [...scored].sort((a, b) => (b.price_long_score as number) - (a.price_long_score as number) || a.name.localeCompare(b.name));
+    const hi = sorted[0], lo = sorted[sorted.length - 1];
+    out.push(`Strongest price reading in your list: ${hi.name} (score ${Math.round(hi.price_long_score as number)}). Weakest: ${lo.name} (score ${Math.round(lo.price_long_score as number)}).`);
+  }
+  return out;
+}
+
+const article = (w: string) => (/^[aeiou]/i.test(w) ? "an" : "a");
+const round = (v: number) => Math.round(v);
+
+/** A short plain-English story of one company from its detail record and score history. */
+export function companyNarrative(s: StockDetail, history: HistoryPoint[]): string[] {
+  const out: string[] = [];
+  const kind = [s.cap_class && `${s.cap_class.toLowerCase()}-cap`, s.sector].filter(Boolean).join(" ") || "listed";
+  out.push(`${s.name} is ${article(kind)} ${kind} company${s.industry ? ` (${s.industry})` : ""}.`);
+
+  const price: string[] = [];
+  if (s.last_close !== null) {
+    const moves = [s.chg_1d_pct !== null && `${pct(s.chg_1d_pct)} on the day`, s.chg_1m_pct !== null && `${pct(s.chg_1m_pct)} over the past month`].filter(Boolean);
+    price.push(`It last closed at ₹${s.last_close.toLocaleString("en-IN", { maximumFractionDigits: 2 })}${moves.length ? `, ${moves.join(" and ")}` : ""}.`);
+  }
+  if (s.price_long_score !== null) {
+    const band = s.price_long_score >= STRONG_AT ? "strong" : s.price_long_score <= WEAK_AT ? "weak" : "neutral";
+    price.push(`Its price score is ${round(s.price_long_score)} out of 100, which reads as ${band}.`);
+  }
+  if (price.length) out.push(price.join(" "));
+
+  if (s.rating) {
+    const bits = [s.long_term_score !== null && `a long-term score of ${round(s.long_term_score)}`, s.short_term_score !== null && `a short-term score of ${round(s.short_term_score)}`].filter(Boolean);
+    out.push(`Our research view is ${s.rating}${bits.length ? `, with ${bits.join(" and ")}` : ""}${s.confidence ? `, at ${s.confidence} confidence` : ""}.`);
+  } else {
+    out.push(`${s.name} has no research view yet.`);
+  }
+
+  const good = firstItems(s.benefits, 3), bad = firstItems(s.risks, 3), flags = firstItems(s.red_flags, 3);
+  const mix = [good.length && `Going well: ${good.join("; ")}.`, bad.length && `To watch: ${bad.join("; ")}.`, flags.length && `Red flags on record: ${flags.join("; ")}.`].filter(Boolean);
+  if (mix.length) out.push(mix.join(" "));
+
+  const pts = history.filter((h) => h.long_term_score !== null).sort((a, b) => a.run_date.localeCompare(b.run_date));
+  if (pts.length >= 2) {
+    const [a, z] = [pts[0], pts[pts.length - 1]];
+    const view = a.rating && z.rating && a.rating !== z.rating ? `, and the research view from ${a.rating} to ${z.rating}` : "";
+    out.push(`Its long-term score has moved from ${round(a.long_term_score as number)} to ${round(z.long_term_score as number)} since ${dayText(a.run_date)}${view}.`);
+  }
+  out.push("This is a research reading, not an instruction. Open the sections below to see the evidence.");
+  return out;
 }

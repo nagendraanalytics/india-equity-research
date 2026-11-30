@@ -61,4 +61,15 @@ describe("company page for a first-time reader", () => {
     expect(within(d).getByText("Show the evidence")).toBeInTheDocument();
     expect(within(d).getByRole("link", { name: /analyst view/i })).toHaveAttribute("href", "/analyst/5");
   });
+
+  it("tells the story of the company in plain words above the detail", async () => {
+    installFetch({ [`GET /stocks/${STOCK.isin}`]: STOCK, [`GET /stocks/${STOCK.isin}/history`]: HISTORY, "GET /watchlist": { items: [] },
+      [`GET /stocks/${STOCK.isin}/algos`]: { isin: STOCK.isin, items: [] }, "GET /algos": { families: [], algos: [] } });
+    render(<StockView isin={STOCK.isin} />);
+    const story = await screen.findByTestId("company-story");
+    expect(within(story).getByRole("heading", { name: "In plain words" })).toBeInTheDocument();
+    expect(story).toHaveTextContent("Alpha Ltd is a large-cap Software company");
+    expect(story).toHaveTextContent("Going well: Strong cash conversion");
+    expect(story).toHaveTextContent(/research reading, not an instruction/i);
+  });
 });

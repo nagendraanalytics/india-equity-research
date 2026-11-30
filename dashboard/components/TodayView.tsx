@@ -1,10 +1,10 @@
 "use client";
 import Link from "next/link";
 
-import { dailyBriefing } from "../lib/briefing";
+import { dailyBriefing, watchlistBriefing } from "../lib/briefing";
 import { breadth, gainersLosers, marketMood, pct, todayHighlights } from "../lib/market";
 import { useApi } from "../lib/useApi";
-import type { StockItem, StocksResponse } from "../lib/types";
+import type { StockItem, StocksResponse, WatchlistResponse } from "../lib/types";
 import { Avatar, Help, IndexCard } from "./board";
 import { ErrorBox, Loading } from "./ui";
 
@@ -30,6 +30,7 @@ function Movers({ title, rows, testid }: { title: string; rows: StockItem[]; tes
 /** Home page for a first-time reader: how the market is doing, in plain words. */
 export function TodayView() {
   const res = useApi<StocksResponse>("/stocks");
+  const wl = useApi<WatchlistResponse>("/watchlist");
   if (res.state === "loading") return <Loading what="today's market" />;
   if (res.state === "error") return <ErrorBox message={res.message} />;
   const rows = res.data.items;
@@ -37,6 +38,9 @@ export function TodayView() {
   const points = todayHighlights(rows);
   const { gainers, losers } = gainersLosers(rows, 5);
   const briefing = dailyBriefing(rows);
+  const days = rows.map((s) => s.chg_1d_pct).filter((v): v is number => v !== null);
+  const marketAvg = days.length ? days.reduce((a, b) => a + b, 0) / days.length : null;
+  const mine = wl.state === "ok" ? watchlistBriefing(wl.data.items, marketAvg) : [];
   return (
     <section className="td-page sb">
       <div className="sb-head">
@@ -64,6 +68,22 @@ export function TodayView() {
           <p className="td-links"><Link href="/stocks">See all stocks</Link> <Link href="/sectors">See sectors</Link></p>
         </div>
       </div>
+      {wl.state === "ok" ? (
+        <article className="sb-card td-brief" data-testid="today-watchlist" aria-labelledby="td-wl-h">
+          <h2 id="td-wl-h">Your watchlist today</h2>
+          {wl.data.items.length === 0 ? (
+            <>
+              <p>You are not following any stock yet. Follow a few companies to see how they did today and what changed for them.</p>
+              <p className="td-links"><Link href="/stocks">Browse stocks</Link></p>
+            </>
+          ) : (
+            <>
+              {mine.map((p, i) => <p key={i}>{p}</p>)}
+              <p className="td-links"><Link href="/watchlist">Open your watchlist</Link></p>
+            </>
+          )}
+        </article>
+      ) : null}
       {briefing.length > 0 ? (
         <article className="sb-card td-brief" aria-labelledby="td-brief-h">
           <h2 id="td-brief-h">Today&apos;s briefing</h2>

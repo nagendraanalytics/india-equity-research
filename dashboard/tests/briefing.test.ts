@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { dailyBriefing } from "../lib/briefing";
-import type { StockItem } from "../lib/types";
-import { STOCKS } from "./fixtures";
+import { companyNarrative, dailyBriefing, watchlistBriefing } from "../lib/briefing";
+import type { HistoryPoint, StockDetail, StockItem, WatchlistItem } from "../lib/types";
+import { HISTORY, STOCK, STOCKS } from "./fixtures";
 import { tradingWords } from "./helpers";
 
 const base = STOCKS.items[0];
@@ -72,5 +72,83 @@ describe("daily briefing", () => {
   it("skips the sector section when there is only one sector", () => {
     const one = ITEMS.map((r) => ({ ...r, sector: "Software" }));
     expect(dailyBriefing(one).map((s) => s.id)).not.toContain("sectors");
+  });
+});
+
+const wl = (o: Partial<WatchlistItem>): WatchlistItem => ({ ...row({}), added_at: "2026-11-01", previous_rating: "hold", change: "unchanged", ...o } as WatchlistItem);
+const LIST = [
+  wl({ isin: "A", name: "Alpha Ltd", rating: "accumulate", previous_rating: "hold", change: "improved", chg_1d_pct: 3, price_long_score: 80 }),
+  wl({ isin: "C", name: "Gamma Ltd", rating: "reduce", previous_rating: "hold", change: "worsened", chg_1d_pct: -2, price_long_score: 20 }),
+  wl({ isin: "B", name: "Beta Ltd", rating: "hold", change: "unchanged", chg_1d_pct: 1, price_long_score: 55 }),
+];
+
+describe("watchlist briefing", () => {
+  it("says how the list did on the day against the whole market", () => {
+    const t = watchlistBriefing(LIST, -0.5).join(" ");
+    expect(t).toContain("You follow 3 stocks");
+    expect(t).toContain("2 rose and 1 fell");
+    expect(t).toContain("+0.7% on average");     // (3-2+1)/3 = 0.67
+    expect(t).toContain("against -0.5% for all tracked companies");
+  });
+
+  it("names the stocks whose research view improved or worsened", () => {
+    const t = watchlistBriefing(LIST, null).join(" ");
+    expect(t).toContain("Alpha Ltd improved from hold to accumulate");
+    expect(t).toContain("Gamma Ltd worsened from hold to reduce");
+  });
+
+  it("says plainly when nothing changed and when the list is empty", () => {
+    const same = LIST.map((i) => ({ ...i, change: "unchanged" as const }));
+    expect(watchlistBriefing(same, null).join(" ")).toContain("None of your stocks changed its research view");
+    expect(watchlistBriefing([], null)).toEqual([]);
+  });
+
+  it("points out the biggest move and the strongest and weakest price readings, without trading words", () => {
+    const out = watchlistBriefing(LIST, null).join(" ");
+    expect(out).toContain("Biggest move in your list: Alpha Ltd (+3.0%)");
+    expect(out).toContain("Strongest price reading in your list: Alpha Ltd (score 80). Weakest: Gamma Ltd (score 20)");
+    expect(tradingWords(out)).toEqual([]);
+  });
+});
+
+describe("company narrative", () => {
+  const s = STOCK as unknown as StockDetail;
+  const hist = HISTORY.items as HistoryPoint[];
+
+  it("introduces the company, its price and its research view in plain sentences", () => {
+    const t = companyNarrative(s, hist).join(" ");
+    expect(t).toContain("Alpha Ltd is a large-cap Software company");
+    expect(t).toContain("₹1,520.5");
+    expect(t).toContain("+1.8% on the day and +6.2% over the past month");
+    expect(t).toContain("research view is accumulate");
+    expect(t).toContain("long-term score of 73");
+  });
+
+  it("weaves in what is going well, what to watch and any red flags", () => {
+    const t = companyNarrative(s, hist).join(" ");
+    expect(t).toContain("Going well: Strong cash conversion");
+    expect(t).toContain("To watch: Customer concentration");
+    expect(t).toContain("Red flags on record: Auditor resigned in FY25");
+  });
+
+  it("describes how the score has moved since the first reading", () => {
+    const t = companyNarrative(s, hist).join(" ");
+    expect(t).toContain("since 1 Nov 2026");
+    expect(t).toContain("from 60 to 73");
+    expect(t).toContain("hold to accumulate");
+  });
+
+  it("copes with an unrated company that has no history", () => {
+    const bare = { ...s, rating: null, long_term_score: null, short_term_score: null, benefits: [], risks: [], red_flags: [], last_close: null, chg_1d_pct: null, chg_1m_pct: null, cap_class: null } as unknown as StockDetail;
+    const t = companyNarrative(bare, []).join(" ");
+    expect(t).toContain("has no research view yet");
+    expect(t).not.toContain("null");
+    expect(t).not.toContain("undefined");
+  });
+
+  it("always ends by saying it is a reading, not an instruction, and uses no trading words", () => {
+    const out = companyNarrative(s, hist);
+    expect(out[out.length - 1]).toMatch(/research reading, not an instruction/i);
+    expect(tradingWords(out.join(" "))).toEqual([]);
   });
 });

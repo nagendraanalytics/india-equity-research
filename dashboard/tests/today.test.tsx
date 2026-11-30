@@ -52,7 +52,7 @@ describe("Today page", () => {
   });
 
   it("adds a narrated daily briefing with a section each for market, sectors, size, closer look and data", async () => {
-    installFetch({ "GET /stocks": ITEMS, "GET /market/index": INDEX });
+    installFetch({ "GET /stocks": ITEMS, "GET /market/index": INDEX, "GET /watchlist": { items: [] } });
     render(<TodayView />);
     expect(await screen.findByRole("heading", { name: "Today's briefing" })).toBeInTheDocument();
     const market = screen.getByTestId("briefing-market");
@@ -68,5 +68,32 @@ describe("Today page", () => {
     render(<TodayView />);
     await screen.findByText(/not loaded yet/i);
     expect(screen.queryByRole("heading", { name: "Today's briefing" })).toBeNull();
+  });
+
+  it("shows how the people's own stocks did today, and what changed for them", async () => {
+    const item = (o: object) => ({ ...ITEMS.items[0], added_at: "2026-11-01", previous_rating: "hold", change: "unchanged", ...o });
+    installFetch({ "GET /stocks": ITEMS, "GET /market/index": INDEX,
+      "GET /watchlist": { items: [item({ isin: "A", name: "Alpha Ltd", rating: "accumulate", change: "improved", chg_1d_pct: 3 }), item({ isin: "C", name: "Gamma Ltd", chg_1d_pct: -2 })] } });
+    render(<TodayView />);
+    const card = await screen.findByTestId("today-watchlist");
+    expect(within(card).getByRole("heading", { name: "Your watchlist today" })).toBeInTheDocument();
+    expect(card).toHaveTextContent("You follow 2 stocks");
+    expect(card).toHaveTextContent("Alpha Ltd improved from hold to accumulate");
+    expect(within(card).getByRole("link", { name: "Open your watchlist" })).toHaveAttribute("href", "/watchlist");
+  });
+
+  it("invites people with an empty watchlist to follow some stocks", async () => {
+    installFetch({ "GET /stocks": ITEMS, "GET /market/index": INDEX, "GET /watchlist": { items: [] } });
+    render(<TodayView />);
+    const card = await screen.findByTestId("today-watchlist");
+    expect(card).toHaveTextContent(/not following any stock yet/i);
+    expect(within(card).getByRole("link", { name: "Browse stocks" })).toHaveAttribute("href", "/stocks");
+  });
+
+  it("leaves the watchlist card out, and still shows the market, if the watchlist cannot be loaded", async () => {
+    installFetch({ "GET /stocks": ITEMS, "GET /market/index": INDEX, "GET /watchlist": { status: 500, body: { detail: "down" } } });
+    render(<TodayView />);
+    expect(await screen.findByRole("heading", { name: "Today" })).toBeInTheDocument();
+    expect(screen.queryByTestId("today-watchlist")).toBeNull();
   });
 });

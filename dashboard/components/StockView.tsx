@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { companyNarrative } from "../lib/briefing";
 import { pct } from "../lib/market";
 import { signalOf } from "../lib/signal";
 import { confidenceWords, firstItems, verdictOf } from "../lib/verdict";
@@ -76,6 +77,10 @@ export function StockView({ isin }: { isin: string }) {
         </div>
       </div>
       <p className="label-banner">{s.label}</p>
+      <article className="sb-card co-story" data-testid="company-story" aria-labelledby="co-story-h">
+        <h2 id="co-story-h">In plain words</h2>
+        {companyNarrative(s, hist.state === "ok" ? hist.data.items : []).map((p, i) => <p key={i}>{p}</p>)}
+      </article>
 
       <div className="co-why">
         <div className="sb-card" data-testid="why-good"><h2>What is going well</h2>
