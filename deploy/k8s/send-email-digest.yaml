@@ -1,7 +1,7 @@
 # Email watchlist summaries (python -m ier.runtime send-email-digest --slot morning|evening), sent to the
 # account email of each person who opted in on the Account page.
 #   morning: Tuesday to Saturday at 08:00 IST (02:30 UTC), after the evening price scoring
-#   evening: Monday to Friday at 18:30 IST (13:00 UTC)
+#   evening: Monday to Friday at 20:30 IST (15:00 UTC), after nse-prices and price-scores
 # Until IER_SMTP_USER and IER_SMTP_PASSWORD exist in ier-secrets (deploy/create-secrets.sh) the command exits
 # with a message and sends nothing.
 apiVersion: batch/v1
@@ -43,7 +43,7 @@ kind: CronJob
 metadata:
   name: send-email-digest-evening
 spec:
-  schedule: "0 13 * * 1-5"
+  schedule: "0 15 * * 1-5"
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 2
   failedJobsHistoryLimit: 3
