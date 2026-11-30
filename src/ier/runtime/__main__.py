@@ -345,6 +345,7 @@ def _parser() -> argparse.ArgumentParser:
     bsf.add_argument("--symbols", default=None, help="comma-separated NSE symbols (default: every company with an NSE code)")
     tpf = sub.add_parser("tapetide-financials", help="load quarterly results, ratios and shareholding from the Tapetide API as Facts")
     tpf.add_argument("--symbols", default=None, help="comma-separated NSE symbols (default: every company with an NSE code)")
+    sub.add_parser("derive-facts", help="work out operating margin, revenue growth and debt/equity from facts already saved (no model calls)")
     pt = sub.add_parser("purge-tier3", help="delete Facts from Tier 3 sources (dry run unless --apply)")
     pt.add_argument("--apply", action="store_true", help="really delete (default: dry run)")
     return p
@@ -435,6 +436,12 @@ def main(argv: list[str] | None = None, *, session_factory: Callable[[], Session
                 sys.exit(f"error: {exc}")
             s.commit()
         print(f"run {run_id}: {len(jobs)} jobs queued for {args.macro_sector!r}")
+    elif args.command == "derive-facts":
+        from ier.agents.fundamentals import derive_all
+        with factory() as s:
+            r = derive_all(s)
+            s.commit()
+        print(f"derived {r['added']} new facts across {r['companies']} companies")
     elif args.command == "purge-tier3":
         from ier.agents.fundamentals import purge_tier3_facts
         with factory() as s:

@@ -1,4 +1,5 @@
 import json
+from datetime import date
 
 import httpx
 import pytest
@@ -528,3 +529,49 @@ def test_conflicting_inputs_are_not_used_for_derived_facts(session, inst, cfg, m
     facts = run(session, inst, client, cfg)
     assert any(f.metric == "total_equity" and f.conflict for f in facts)
     assert "debt_equity" not in {f.metric for f in facts}
+
+
+def test_operating_margin_is_worked_out_in_code_from_ebitda_and_revenue(session, inst, cfg, monkeypatch):
+    client = make_client([_filing(1)], {"https://filings.invalid/f/1.txt": BIG_TEXT})
+
+    def _complete(role, prompt, schema, run_id, *, session, **kw):
+        c = _first_chunk(session)
+        e = lambda m, v, u, p, pe: ExtractedFact(metric=m, value=v, unit=u, period=p, period_end=pe, chunk_id=c.id)
+        return Extraction(facts=[
+            e("revenue", 5000, "INR crore", "Q2FY27", "2026-09-30"), e("ebitda", 500, "INR crore", "Q2FY27", "2026-09-30"),
+            e("revenue", 4000, "INR crore", "Q2FY26", "2025-09-30"), e("ebitda", 500, "USD million", "Q2FY26", "2025-09-30"),
+        ])
+
+    monkeypatch.setattr(fundamentals, "complete", _complete)
+    facts = run(session, inst, client, cfg)
+    margins = [f for f in facts if f.metric == "operating_margin"]
+    assert [(f.period, f.value, f.unit) for f in margins] == [("Q2FY27", 10.0, "percent")]  # units differ for Q2FY26: skipped
+
+
+def test_derive_stored_fills_margin_and_growth_from_facts_already_saved(session, inst):
+    from ier.agents.fundamentals import derive_stored
+    src = Source(url="http://example.test/r", type="filing", tier=1)
+    session.add(src)
+    session.flush()
+
+    def add(metric, value, period, end):
+        session.add(Fact(instrument_id=inst.id, source_id=src.id, metric=metric, value=value, unit="INR crore",
+                         period=period, period_end=date.fromisoformat(end)))
+    add("revenue", 5000, "Q2FY27", "2026-09-30"); add("ebitda", 1000, "Q2FY27", "2026-09-30"); add("revenue", 4000, "Q2FY26", "2025-09-30")
+    session.flush()
+    added = derive_stored(session, inst.id)
+    assert {f.metric for f in added} == {"operating_margin", "revenue_growth"}
+    assert derive_stored(session, inst.id) == []        # running it again adds nothing
+
+
+def test_derive_all_covers_every_company_and_counts_what_it_added(session, inst):
+    from ier.agents.fundamentals import derive_all
+    src = Source(url="http://example.test/r2", type="filing", tier=1)
+    session.add(src)
+    session.flush()
+    for m, v in (("revenue", 5000), ("ebitda", 1000)):
+        session.add(Fact(instrument_id=inst.id, source_id=src.id, metric=m, value=v, unit="INR crore",
+                         period="Q2FY27", period_end=date(2026, 9, 30)))
+    session.flush()
+    assert derive_all(session) == {"companies": 1, "added": 1}
+    assert derive_all(session) == {"companies": 1, "added": 0}

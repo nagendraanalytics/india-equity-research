@@ -346,8 +346,8 @@ def _save_fact(session: Session, instrument_id: int, item: ExtractedFact,
 
 
 def _derive_facts(session: Session, instrument_id: int, saved: list[Fact]) -> list[Fact]:
-    """debt_equity and revenue_growth worked out in code (never by the model) from stated
-    facts of one source. Skipped when the inputs have no unit, disagree (conflict) or do not
+    """debt_equity, operating_margin (EBITDA / revenue, same period and unit) and revenue_growth
+    worked out in code (never by the model) from stated facts of one source. Skipped when the inputs have no unit, disagree (conflict) or do not
     line up: debt_equity needs borrowings and equity of the same source, period and unit;
     revenue_growth needs two revenue values of the same source and unit whose periods end
     360 to 370 days apart. The result keeps the source of its inputs."""
@@ -372,6 +372,9 @@ def _derive_facts(session: Session, instrument_id: int, saved: list[Fact]) -> li
         b, e = m.get("total_borrowings"), m.get("total_equity")
         if b and e and e.value > 0 and b.value >= 0:
             add(sid, "debt_equity", b.value / e.value, "ratio", period, e.period_end)
+        r, eb = m.get("revenue"), m.get("ebitda")
+        if r and eb and r.value > 0:
+            add(sid, "operating_margin", eb.value / r.value * 100, "percent", period, r.period_end)
     rev: dict[tuple, list[Fact]] = {}
     for f in ok:
         if f.metric == "revenue" and f.period_end is not None:
@@ -384,6 +387,23 @@ def _derive_facts(session: Session, instrument_id: int, saved: list[Fact]) -> li
                     add(sid, "revenue_growth", (new.value / old.value - 1) * 100, "percent",
                         new.period, new.period_end)
     return out
+
+
+def derive_stored(session: Session, instrument_id: int) -> list[Fact]:
+    """Work out the derived facts (margin, growth, debt/equity) from facts already saved, with no
+    model call. Safe to repeat: a derived fact that exists is not added again."""
+    stored = session.scalars(
+        select(Fact).join(Source, Source.id == Fact.source_id)
+        .where(Fact.instrument_id == instrument_id, Source.tier.is_not(None), Source.tier <= MAX_TIER)
+        .order_by(Fact.id)).all()
+    return _derive_facts(session, instrument_id, list(stored))
+
+
+def derive_all(session: Session) -> dict:
+    """derive_stored for every company that has facts. Returns {"companies": n, "added": n}."""
+    ids = session.scalars(select(Fact.instrument_id).distinct()).all()
+    added = sum(len(derive_stored(session, i)) for i in ids)
+    return {"companies": len(ids), "added": added}
 
 
 def extract_facts(
