@@ -107,6 +107,10 @@ class BseClient:
             except httpx.HTTPError as exc:
                 last = f"could not reach BSE: {type(exc).__name__}"
                 continue
+            finally:
+                # BSE's bot filter sets bm_s cookies on the first reply and answers 403 to the next
+                # request that sends them back, so never keep cookies between requests.
+                self._http.cookies.clear()
             if 300 <= r.status_code < 400:
                 raise BseError("redirect refused: only the BSE hosts are allowed")
             if r.status_code in (401, 403):

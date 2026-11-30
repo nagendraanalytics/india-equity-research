@@ -150,3 +150,14 @@ def test_a_403_on_a_later_page_ends_the_listing_but_on_page_one_still_blocks():
     blocked = bf.BseClient(transport=httpx.MockTransport(lambda r: httpx.Response(403)), min_gap=0, sleep=lambda s: None)
     with pytest.raises(bf.BseBlocked):
         blocked.list_results("532540", date(2026, 6, 4), date(2026, 11, 30))
+
+
+def test_cookies_set_by_bse_are_never_sent_back():
+    """BSE's bot filter answers 403 to a request that carries the bm_s cookie it set on the first reply."""
+    def handler(req: httpx.Request) -> httpx.Response:
+        if "bm_s" in req.headers.get("cookie", ""):
+            return httpx.Response(403, text="Access Denied")
+        return httpx.Response(200, json={"Table": []}, headers={"set-cookie": "bm_s=abc; Path=/"})
+    c = bf.BseClient(transport=httpx.MockTransport(handler), min_gap=0, sleep=lambda s: None)
+    for _ in range(3):
+        assert c.list_results("532540", date(2026, 6, 4), date(2026, 11, 30)) == []
