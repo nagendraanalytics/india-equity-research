@@ -133,3 +133,31 @@ export function discoverLists(items: StockItem[]): DiscoverList[] {
     { id: "weak", title: "Looking weak", help: "Companies whose signals mostly point the wrong way. Worth knowing about.", items: top(weak) },
   ];
 }
+
+const noView = (s: StockItem) => !s.rating || /insufficient/i.test(s.rating);
+
+/** How many companies have a real research rating, and how sure we are. */
+export function researchSnapshot(items: StockItem[]) {
+  const byConfidence: Record<string, number> = { high: 0, medium: 0, low: 0, none: 0 };
+  for (const s of items) byConfidence[s.confidence && s.confidence in byConfidence ? s.confidence : "none"] += 1;
+  const insufficient = items.filter(noView).length;
+  return { total: items.length, rated: items.length - insufficient, insufficient, scored: items.filter((s) => s.long_term_score !== null).length, byConfidence };
+}
+
+/** Highest and lowest long-term research scores. */
+export function scoreLeaders(items: StockItem[], n: number) {
+  const sorted = items.filter((s) => s.long_term_score !== null)
+    .sort((a, b) => (b.long_term_score as number) - (a.long_term_score as number) || a.name.localeCompare(b.name));
+  return { top: sorted.slice(0, n), bottom: sorted.slice(-n).reverse() };
+}
+
+/** One line per sector: average long-term score and the best and worst company. */
+export function sectorScorecard(items: StockItem[]) {
+  const by: Record<string, StockItem[]> = {};
+  for (const s of items) if (s.long_term_score !== null) (by[s.sector ?? "Unclassified"] ??= []).push(s);
+  return Object.entries(by).map(([sector, rows]) => {
+    const sorted = [...rows].sort((a, b) => (b.long_term_score as number) - (a.long_term_score as number) || a.name.localeCompare(b.name));
+    const avg = rows.reduce((t, s) => t + (s.long_term_score as number), 0) / rows.length;
+    return { sector, n: rows.length, avg: Math.round(avg * 10) / 10, best: sorted[0].name, worst: sorted[sorted.length - 1].name };
+  }).sort((a, b) => b.avg - a.avg);
+}

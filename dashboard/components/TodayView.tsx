@@ -2,7 +2,7 @@
 import Link from "next/link";
 
 import { dailyBriefing, watchlistBriefing } from "../lib/briefing";
-import { breadth, gainersLosers, marketMood, pct, todayHighlights } from "../lib/market";
+import { breadth, gainersLosers, marketMood, pct, researchSnapshot, scoreLeaders, sectorScorecard, todayHighlights } from "../lib/market";
 import { useApi } from "../lib/useApi";
 import type { StockItem, StocksResponse, WatchlistResponse } from "../lib/types";
 import { Avatar, Help, IndexCard } from "./board";
@@ -27,6 +27,25 @@ function Movers({ title, rows, testid }: { title: string; rows: StockItem[]; tes
   );
 }
 
+function Scores({ title, rows, testid }: { title: string; rows: StockItem[]; testid: string }) {
+  return (
+    <div className="sb-card" data-testid={testid}>
+      <h3>{title}</h3>
+      {rows.length === 0 ? <p className="sb-sub">No research scores yet.</p> : (
+        <ul className="td-list">
+          {rows.map((s) => (
+            <li key={s.isin}>
+              <Avatar name={s.name} />
+              <span><Link href={`/stocks/${encodeURIComponent(s.isin)}`}>{s.name}</Link><small>{s.rating ?? "no rating"}{s.confidence === "low" ? " · low confidence" : ""}</small></span>
+              <b>{Math.round(s.long_term_score as number)}</b>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** Home page for a first-time reader: how the market is doing, in plain words. */
 export function TodayView() {
   const res = useApi<StocksResponse>("/stocks");
@@ -40,6 +59,9 @@ export function TodayView() {
   const briefing = dailyBriefing(rows);
   const days = rows.map((s) => s.chg_1d_pct).filter((v): v is number => v !== null);
   const marketAvg = days.length ? days.reduce((a, b) => a + b, 0) / days.length : null;
+  const snap = researchSnapshot(rows);
+  const leaders = scoreLeaders(rows, 5);
+  const sectorRows = sectorScorecard(rows);
   const mine = wl.state === "ok" ? watchlistBriefing(wl.data.items, marketAvg) : [];
   return (
     <section className="td-page sb">
@@ -68,6 +90,32 @@ export function TodayView() {
           <p className="td-links"><Link href="/stocks">See all stocks</Link> <Link href="/sectors">See sectors</Link></p>
         </div>
       </div>
+      <div className="sb-card td-brief" data-testid="today-research">
+        <h2>Research snapshot</h2>
+        <p>{snap.rated} of {snap.total} companies have a research rating. {snap.insufficient} still have not enough evidence, so their scores are shown with low confidence. Confidence: {snap.byConfidence.high} high, {snap.byConfidence.medium} medium, {snap.byConfidence.low} low.</p>
+      </div>
+      <div className="td-grid">
+        <Scores title="Highest long-term scores" rows={leaders.top} testid="today-top-scores" />
+        <Scores title="Lowest long-term scores" rows={leaders.bottom} testid="today-bottom-scores" />
+      </div>
+      {sectorRows.length > 0 ? (
+        <div className="sb-card td-brief" data-testid="today-sector-scores">
+          <h2>Sector scorecard</h2>
+          <div className="sec-scroll">
+            <table>
+              <thead><tr><th>Sector</th><th>Scored</th><th>Avg long-term</th><th>Best</th><th>Weakest</th></tr></thead>
+              <tbody>
+                {sectorRows.map((r) => (
+                  <tr key={r.sector}>
+                    <td><Link href={`/stocks?sector=${encodeURIComponent(r.sector)}`}>{r.sector}</Link></td>
+                    <td className="num">{r.n}</td><td className="num">{r.avg}</td><td>{r.best}</td><td>{r.worst}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : null}
       {wl.state === "ok" ? (
         <article className="sb-card td-brief" data-testid="today-watchlist" aria-labelledby="td-wl-h">
           <h2 id="td-wl-h">Your watchlist today</h2>

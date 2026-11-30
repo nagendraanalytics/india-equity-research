@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { breadth, gainersLosers, marketMood, sectorPriceStats, todayHighlights, sectorCapMatrix, strongestWeakest } from "../lib/market";
+import { researchSnapshot, scoreLeaders, sectorScorecard, breadth, gainersLosers, marketMood, sectorPriceStats, todayHighlights, sectorCapMatrix, strongestWeakest } from "../lib/market";
 import type { StockItem } from "../lib/types";
 
 const mk = (name: string, sector: string, cap: StockItem["cap_class"], p: number | null): StockItem => ({
@@ -91,5 +91,29 @@ describe("todayHighlights", () => {
   it("says prices are not loaded when nothing has a score or a daily change", () => {
     const h = todayHighlights([r("A", "IT", null, null)]);
     expect(h).toEqual(["Prices and scores are not loaded yet. They fill in after the nightly price scoring."]);
+  });
+});
+
+const rs = (name: string, sector: string, lt: number | null, rating: string | null, conf: string | null): StockItem =>
+  ({ ...mk(name, sector, "Large", 50), long_term_score: lt, rating, confidence: conf } as StockItem);
+const RESEARCH = [
+  rs("A", "IT", 80, "accumulate", "medium"), rs("B", "IT", 60, "hold", "high"), rs("C", "IT", 30, "insufficient evidence", "low"),
+  rs("D", "Pharma", 90, "insufficient evidence", "low"), rs("E", "Pharma", null, null, null),
+];
+
+describe("research helpers", () => {
+  it("counts companies with a real rating against those without enough evidence", () => {
+    expect(researchSnapshot(RESEARCH)).toEqual({ total: 5, rated: 2, insufficient: 3, scored: 4, byConfidence: { high: 1, medium: 1, low: 2, none: 1 } });
+  });
+  it("lists the highest and lowest long-term scores and flags low confidence", () => {
+    const { top, bottom } = scoreLeaders(RESEARCH, 2);
+    expect(top.map((s) => s.name)).toEqual(["D", "A"]);
+    expect(bottom.map((s) => s.name)).toEqual(["C", "B"]);
+  });
+  it("summarises each sector with its average score and best and worst company", () => {
+    const rows = sectorScorecard(RESEARCH);
+    const it_ = rows.find((r) => r.sector === "IT")!;
+    expect(it_).toMatchObject({ n: 3, avg: 56.7, best: "A", worst: "C" });
+    expect(rows.find((r) => r.sector === "Pharma")).toMatchObject({ n: 1, avg: 90, best: "D", worst: "D" });
   });
 });

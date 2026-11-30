@@ -96,4 +96,21 @@ describe("Today page", () => {
     expect(await screen.findByRole("heading", { name: "Today" })).toBeInTheDocument();
     expect(screen.queryByTestId("today-watchlist")).toBeNull();
   });
+
+  it("adds research cards: rating coverage, top and bottom scores and a sector scorecard", async () => {
+    const scored = { ...ITEMS, items: ITEMS.items.map((x, k) => ({ ...x, long_term_score: 80 - k * 20, rating: k === 0 ? "accumulate" : "insufficient evidence", confidence: k === 0 ? "medium" : "low", sector: k < 2 ? "Software" : "Hardware" })) };
+    installFetch({ "GET /stocks": scored, "GET /market/index": INDEX });
+    render(<TodayView />);
+    const snap = await screen.findByTestId("today-research");
+    expect(snap).toHaveTextContent(/1 of 4 companies have a research rating/i);
+    expect(snap).toHaveTextContent(/3 .*not enough evidence/i);
+    const top = screen.getByTestId("today-top-scores");
+    expect(within(top).getAllByRole("listitem")[0]).toHaveTextContent("Alpha Ltd");
+    expect(within(top).getAllByRole("listitem")[0]).toHaveTextContent("80");
+    const bottom = screen.getByTestId("today-bottom-scores");
+    expect(within(bottom).getAllByRole("listitem")[0]).toHaveTextContent("Delta Ltd");
+    const sectors = screen.getByTestId("today-sector-scores");
+    expect(within(sectors).getAllByRole("row").length).toBeGreaterThan(1);
+    expect(within(sectors).getByRole("link", { name: "Software" })).toHaveAttribute("href", "/stocks?sector=Software");
+  });
 });
