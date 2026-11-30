@@ -116,6 +116,8 @@ class Fact(Base):
     unit: Mapped[str | None] = mapped_column(String(32))
     period: Mapped[str] = mapped_column(String(32))
     period_end: Mapped[date | None] = mapped_column(Date)
+    # the date the figure became public (filing date), when the source states it
+    available_from: Mapped[date | None] = mapped_column(Date)
     # True when facts for the same instrument/metric/period disagree; all of them are kept
     conflict: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_at = _now()

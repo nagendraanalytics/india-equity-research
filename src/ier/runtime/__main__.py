@@ -195,6 +195,27 @@ def _nse_prices(args, factory, *, client=None, now_fn=None) -> int:
             return 0
 
 
+def _tapetide_financials(args, factory, *, client=None) -> int:
+    """`tapetide-financials`: load quarterly results, ratios and shareholding (with filing dates) from the
+    Tapetide REST API as Facts. Needs IER_TAPETIDE_TOKEN. Read-only; prints one line per company."""
+    from ier.tools import tapetide
+    symbols = [s for s in args.symbols.split(",") if s.strip()] if args.symbols else None
+    try:
+        use = client or tapetide.TapetideClient()
+    except tapetide.TapetideError as exc:
+        print(f"error: {exc}")
+        return 1
+    with factory() as s:
+        results = tapetide.update_all(s, use, symbols=symbols)
+        s.commit()
+    for r in results:
+        tail = r["error"] or f"{r['saved']} new figures"
+        print(f"{r['symbol']:<12} {r['isin'] or '-':<13} {r['status']:<8} {tail}")
+    ok = sum(r["status"] == "ok" for r in results)
+    print(f"{ok} of {len(results)} companies loaded")
+    return 1 if any(r["status"] == "error" for r in results) else 0
+
+
 def _nse_filings(args, factory, *, client=None, now_fn=None) -> int:
     """`nse-filings`: download missing quarterly results and annual reports from NSE into each company's
     folder, once or every --loop minutes. Read-only; prints one line per company and kind."""
@@ -287,6 +308,8 @@ def _parser() -> argparse.ArgumentParser:
     nfl.add_argument("--symbols", default=None, help="comma-separated NSE symbols (default: every company with an NSE code)")
     nfl.add_argument("--kind", choices=("results", "annual", "all"), default="all", help="which filings to fetch (default: all)")
     nfl.add_argument("--loop", type=float, default=None, metavar="MINUTES", help="repeat every MINUTES (at least 5) until Ctrl-C")
+    tpf = sub.add_parser("tapetide-financials", help="load quarterly results, ratios and shareholding from the Tapetide API as Facts")
+    tpf.add_argument("--symbols", default=None, help="comma-separated NSE symbols (default: every company with an NSE code)")
     pt = sub.add_parser("purge-tier3", help="delete Facts from Tier 3 sources (dry run unless --apply)")
     pt.add_argument("--apply", action="store_true", help="really delete (default: dry run)")
     return p
@@ -393,6 +416,8 @@ def main(argv: list[str] | None = None, *, session_factory: Callable[[], Session
         return zerodha.login_flow(os.environ, zerodha.load_config())
     elif args.command == "kite-prices":
         return _kite_prices(args, factory)
+    elif args.command == "tapetide-financials":
+        return _tapetide_financials(args, factory)
     elif args.command == "nse-prices":
         return _nse_prices(args, factory)
     elif args.command == "nse-filings":

@@ -9,6 +9,7 @@ resources:
   - watcher.yaml
   - nse-prices.yaml
   - nse-filings.yaml
+  - tapetide-financials.yaml
   - cap-class-load.yaml
   - broad-universe-load.yaml
   - price-scores.yaml
