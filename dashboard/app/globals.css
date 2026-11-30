@@ -437,3 +437,6 @@ a.wl-follow { text-decoration:none; display:inline-block; }
 
 .rp-page .rp-section { margin-top:16px; } .rp-section h2 { margin:0 0 6px; font-size:19px; } .rp-section p { margin:6px 0; max-width:85ch; font-size:15px; line-height:1.6; color:#c9d6ee; }
 .rp-scroll { overflow-x:auto; margin-top:10px; } .rp-table { border-collapse:collapse; min-width:320px; font-size:14px; } .rp-table th, .rp-table td { text-align:left; padding:6px 14px 6px 0; border-bottom:1px solid #22304d; } .rp-table th { font-weight:600; color:#9fb2d4; }
+.rp-size, .rp-sector, .rp-co { margin:6px 0; } .rp-sector { margin-left:14px; } .rp-co { margin-left:14px; }
+.rp-size > summary, .rp-sector > summary, .rp-co > summary { cursor:pointer; display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid #22304d; } .rp-size > summary { font-weight:600; font-size:16px; } .rp-size > summary span, .rp-sector > summary span, .rp-co > summary span { color:#9fb2d4; font-size:13px; font-weight:400; }
+.rp-co-body { padding:6px 0 10px; } .rp-co-body p { margin:6px 0; max-width:85ch; font-size:15px; line-height:1.6; color:#c9d6ee; }

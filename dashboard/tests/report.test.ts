@@ -97,3 +97,29 @@ describe("csv export", () => {
     expect(line).not.toContain("null");
   });
 });
+
+import { companyProfile, drillDown } from "../lib/report";
+
+describe("drill-down", () => {
+  it("groups size -> sector -> companies, best first", () => {
+    const d = drillDown(ITEMS);
+    expect(d.map((g) => g.size)).toEqual(["Large", "Mid", "Small", "Unclassified"]);
+    const large = d[0];
+    expect(large.sectors.map((s) => s.name)).toEqual(["Healthcare", "Software"]);
+    expect(large.sectors[0].companies.map((c) => c.name)).toEqual(["H1 Ltd", "H2 Ltd"]);
+  });
+
+  it("profiles one company against its sector, size group and the market", () => {
+    const h5 = ITEMS.find((s) => s.name === "H5 Ltd")!;
+    const t = companyProfile(h5, ITEMS).join(" ");
+    expect(t).toContain("ranks 5 of 5 in Healthcare");
+    expect(t).toContain("55.6 points below the Healthcare average of 75.6");
+    expect(t).toContain("market average of 52.5");
+    expect(tradingWords(t)).toEqual([]);
+  });
+
+  it("says plainly when a company has no price score", () => {
+    const none = co("Blank Ltd", "Software", "Mid", null as unknown as number, null as unknown as number, null);
+    expect(companyProfile(none, [...ITEMS, none]).join(" ")).toMatch(/no price score yet/i);
+  });
+});

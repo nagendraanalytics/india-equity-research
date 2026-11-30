@@ -32,3 +32,18 @@ describe("ReportView", () => {
     expect(await screen.findByText(/No company has a price score yet/)).toBeInTheDocument();
   });
 });
+
+describe("company drill-down", () => {
+  it("opens size, sector and company, then loads that company's detail", async () => {
+    const { STOCK, HISTORY } = await import("./fixtures");
+    const first = STOCKS.items.find((s: any) => s.price_long_score !== null)!;
+    const log: string[] = [];
+    installFetch({ "GET /stocks": STOCKS, [`GET /stocks/${first.isin}`]: STOCK, [`GET /stocks/${first.isin}/history`]: HISTORY }, log);
+    const { container } = render(<ReportView />);
+    await screen.findByTestId("report-companies");
+    expect(log.some((l) => l.includes(`/stocks/${first.isin}`))).toBe(false);
+    container.querySelectorAll("details").forEach((d) => { d.open = true; d.dispatchEvent(new Event("toggle")); });
+    expect(await screen.findAllByText(/Open the full company page/)).not.toHaveLength(0);
+    expect(log.some((l) => l.startsWith(`GET /stocks/${first.isin}`))).toBe(true);
+  });
+});

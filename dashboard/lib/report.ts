@@ -229,3 +229,48 @@ export function stocksCsv(items: StockItem[]): string {
       s.short_term_score, s.rating, s.confidence, s.last_close, s.chg_1d_pct, s.chg_1m_pct, s.as_of].map(cell).join(","));
   return [CSV_HEAD.join(","), ...lines].join("\n");
 }
+
+export type DrillSector = { name: string; avg: number | null; companies: StockItem[] };
+export type DrillSize = { size: string; sectors: DrillSector[] };
+
+/** Size group -> sector -> companies. Sectors by average score, companies by score (unscored last). */
+export function drillDown(items: StockItem[]): DrillSize[] {
+  const score = (s: StockItem) => s.price_long_score ?? -1;
+  return CAP_COLS.map((size) => {
+    const inSize = items.filter((s) => capLabel(s) === size);
+    const names = [...new Set(inSize.map((s) => s.sector ?? NO_SECTOR))];
+    const sectors = names.map((name) => {
+      const cos = inSize.filter((s) => (s.sector ?? NO_SECTOR) === name).sort((a, b) => score(b) - score(a) || a.name.localeCompare(b.name));
+      const sc = cos.filter((s) => s.price_long_score !== null).map((s) => s.price_long_score as number);
+      return { name, avg: sc.length ? mean(sc) : null, companies: cos };
+    }).sort((a, b) => (b.avg ?? -1) - (a.avg ?? -1) || a.name.localeCompare(b.name));
+    return { size, sectors };
+  }).filter((g) => g.sectors.length > 0);
+}
+
+/** Where one company stands today, from the stored prices and scores: against its sector, size group and the whole market. */
+export function companyProfile(s: StockItem, all: StockItem[]): string[] {
+  const v = s.price_long_score;
+  if (v === null) return [`${s.name} has no price score yet, so it cannot be compared with its sector or the market.`];
+  const scored = all.filter((x): x is Scored => x.price_long_score !== null);
+  const out: string[] = [];
+  const sector = s.sector ?? NO_SECTOR;
+  const peers = scored.filter((x) => (x.sector ?? NO_SECTOR) === sector).sort(byScoreDesc);
+  const rank = peers.findIndex((x) => x.isin === s.isin) + 1;
+  const sAvg = mean(peers.map((x) => x.price_long_score));
+  const mAvg = mean(scored.map((x) => x.price_long_score));
+  const diff = (a: number, b: number, what: string) => {
+    const d = a - b;
+    return Math.abs(d) < 0.05 ? `in line with the ${what}` : `${one(Math.abs(d))} points ${d > 0 ? "above" : "below"} the ${what}`;
+  };
+  out.push(`Its price score is ${whole(v)} out of 100. It ranks ${rank} of ${peers.length} in ${sector}, ${diff(v, sAvg, `${sector} average of ${one(sAvg)}`)}, and ${diff(v, mAvg, `market average of ${one(mAvg)}`)}.`);
+  const size = capLabel(s);
+  const sizePeers = scored.filter((x) => capLabel(x) === size);
+  if (sizePeers.length > 1) out.push(`Among ${size.toLowerCase()} companies (average ${one(mean(sizePeers.map((x) => x.price_long_score)))}), it is ${diff(v, mean(sizePeers.map((x) => x.price_long_score)), "size-group average").replace("the size-group average", "that average")}.`);
+  const sh = s.price_short_score;
+  if (sh !== null) out.push(sh < v - 15 ? `Its short-term score (${whole(sh)}) is well below its long-term score, so recent price action is weaker than the longer trend.`
+    : sh > v + 15 ? `Its short-term score (${whole(sh)}) is well above its long-term score, so recent price action is stronger than the longer trend.`
+    : `Its short-term score (${whole(sh)}) is close to its long-term score, so recent and longer-run price action agree.`);
+  if (s.stale) out.push("Its latest price is older than the other companies', so treat today's reading with care.");
+  return out;
+}
