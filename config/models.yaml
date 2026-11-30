@@ -22,5 +22,5 @@ caps:
     max_tokens: 200000
     max_model_seconds: 1800     # 30 minutes
   per_day:
-    max_tokens: 1000000
-    max_model_seconds: 7200     # 2 hours
+    max_tokens: 4000000         # raised from 1,000,000: 150 companies use roughly 2.7M tokens (about $0.3 on OpenRouter)
+    max_model_seconds: 21600    # 6 hours
