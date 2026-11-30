@@ -98,3 +98,31 @@ def test_runtime_command_prints_one_line_per_company(session, tmp_path, capsys, 
     code = rt._bse_filings(type("A", (), {"symbols": "tcs"})(), lambda: F(), client=make_client(), now_fn=lambda: NOW)
     out = capsys.readouterr().out
     assert code == 0 and "TCS" in out and "written" in out
+
+
+def test_client_uses_the_plain_headers_that_worked_from_the_server():
+    seen = {}
+
+    def handler(req):
+        seen.update(req.headers)
+        return httpx.Response(200, json={"Table": []})
+    bf.BseClient(transport=httpx.MockTransport(handler), min_gap=0, sleep=lambda s: None).list_results(
+        "532540", date(2026, 10, 1), date(2026, 11, 30))
+    assert seen["user-agent"] == "Mozilla/5.0" and seen["referer"] == "https://www.bseindia.com/"
+
+
+SCRIPS = [{"SCRIP_CD": "532540", "ISIN_NUMBER": "INE467B01029"}, {"SCRIP_CD": 500875, "ISIN_NUMBER": "INE154A01025"},
+          {"SCRIP_CD": "500087", "ISIN_NUMBER": "INE059A01026"}, {"SCRIP_CD": "999999", "ISIN_NUMBER": "INE0UNKNOWN0"}, {"junk": 1}]
+
+
+def test_load_bse_codes_fills_only_missing_codes_by_isin(session):
+    session.add_all([Instrument(isin="INE467B01029", nse_code="TCS", bse_code="111111", name="TCS"),
+                     Instrument(isin="INE154A01025", nse_code="ITC", name="ITC"),
+                     Instrument(isin="INE059A01026", nse_code="CIPLA", name="Cipla"),
+                     Instrument(isin="INE000000002", nse_code="NONE", name="Not on BSE list")])
+    session.flush()
+    c = bf.BseClient(transport=httpx.MockTransport(lambda r: httpx.Response(200, json=SCRIPS)), min_gap=0, sleep=lambda s: None)
+    res = bf.load_bse_codes(session, c)
+    codes = {i.nse_code: i.bse_code for i in session.scalars(select(Instrument))}
+    assert codes == {"TCS": "111111", "ITC": "500875", "CIPLA": "500087", "NONE": None}   # existing code never overwritten
+    assert res == {"set": 2, "already": 1, "not_found": 1}

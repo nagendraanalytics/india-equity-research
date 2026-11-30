@@ -216,6 +216,20 @@ def _tapetide_financials(args, factory, *, client=None) -> int:
     return 1 if any(r["status"] == "error" for r in results) else 0
 
 
+def _bse_codes(args, factory, *, client=None) -> int:
+    """`bse-codes`: fill each company's BSE scrip code (needed by bse-filings) from BSE's scrip list by ISIN."""
+    from ier.tools import bse_filings
+    try:
+        with factory() as s:
+            res = bse_filings.load_bse_codes(s, client or bse_filings.BseClient())
+            s.commit()
+    except bse_filings.BseError as exc:
+        print(f"error: {exc}")
+        return 1
+    print(f"BSE codes set: {res['set']}; already had one: {res['already']}; not on BSE's list: {res['not_found']}")
+    return 0
+
+
 def _bse_filings(args, factory, *, client=None, now_fn=None) -> int:
     """`bse-filings`: download missing quarterly results PDFs from BSE into each company's folder.
     Read-only; prints one line per company."""
@@ -326,6 +340,7 @@ def _parser() -> argparse.ArgumentParser:
     nfl.add_argument("--symbols", default=None, help="comma-separated NSE symbols (default: every company with an NSE code)")
     nfl.add_argument("--kind", choices=("results", "annual", "all"), default="all", help="which filings to fetch (default: all)")
     nfl.add_argument("--loop", type=float, default=None, metavar="MINUTES", help="repeat every MINUTES (at least 5) until Ctrl-C")
+    sub.add_parser("bse-codes", help="fill each company's BSE scrip code from BSE's scrip list (by ISIN)")
     bsf = sub.add_parser("bse-filings", help="download quarterly results PDFs from BSE into each company's folder")
     bsf.add_argument("--symbols", default=None, help="comma-separated NSE symbols (default: every company with an NSE code)")
     tpf = sub.add_parser("tapetide-financials", help="load quarterly results, ratios and shareholding from the Tapetide API as Facts")
@@ -436,6 +451,8 @@ def main(argv: list[str] | None = None, *, session_factory: Callable[[], Session
         return zerodha.login_flow(os.environ, zerodha.load_config())
     elif args.command == "kite-prices":
         return _kite_prices(args, factory)
+    elif args.command == "bse-codes":
+        return _bse_codes(args, factory)
     elif args.command == "bse-filings":
         return _bse_filings(args, factory)
     elif args.command == "tapetide-financials":

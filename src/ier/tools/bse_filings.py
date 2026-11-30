@@ -29,7 +29,8 @@ MAX_PAGES = 8
 RETRIES = 2
 MAX_BYTES = 20 * 1024 * 1024
 YEARS = 2
-UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+UA = "Mozilla/5.0"     # the plain header that BSE answered 200 to from the server (a full browser string drew a 403)
+SCRIP_LIST_URL = "https://api.bseindia.com/BseIndiaAPI/api/ListofScripData/w"
 MONTHS = {m.lower(): i for i, m in enumerate(calendar.month_name) if m}
 ENDED = re.compile(r"ended\s+(?:on\s+)?([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})", re.I)
 NAME_OK = re.compile(r"[A-Za-z0-9._-]+\.pdf", re.I)
@@ -88,8 +89,7 @@ def parse_items(raw) -> list[dict]:
 class BseClient:
     def __init__(self, *, transport=None, min_gap: float = 1.0, sleep=time.sleep, timeout: float = 30.0):
         self._http = httpx.Client(transport=transport, timeout=timeout, follow_redirects=False,
-                                  headers={"User-Agent": UA, "Referer": "https://www.bseindia.com/",
-                                           "Accept": "application/json, text/plain, */*"})
+                                  headers={"User-Agent": UA, "Referer": "https://www.bseindia.com/"})
         self._gap, self._sleep, self._last = min_gap, sleep, 0.0
 
     def _get(self, url: str, params: dict | None = None) -> httpx.Response:
@@ -134,6 +134,18 @@ class BseClient:
                 break
             items += got
         return items
+
+    def list_scrips(self) -> list[dict]:
+        """BSE's list of active equity scrips: [{SCRIP_CD, ISIN_NUMBER, ...}]."""
+        r = self._get(SCRIP_LIST_URL, {"Group": "", "Scripcode": "", "industry": "", "segment": "Equity", "status": "Active"})
+        if r.status_code != 200:
+            raise BseError(f"BSE returned HTTP {r.status_code} for the scrip list")
+        try:
+            body = r.json()
+        except ValueError:
+            raise BseError("BSE sent something that is not JSON") from None
+        rows = body.get("Table", []) if isinstance(body, dict) else body
+        return [x for x in rows if isinstance(x, dict)] if isinstance(rows, list) else []
 
     def download(self, url: str) -> bytes | None:
         r = self._get(url)
@@ -212,3 +224,26 @@ def update_filings(session, client: BseClient, local_dir: str, *, now: datetime,
     for r in res:
         r["symbol"] = names.get(r["symbol"], r["symbol"])
     return results + res
+
+
+def load_bse_codes(session, client: BseClient) -> dict:
+    """Fill instruments.bse_code from BSE's scrip list by ISIN. A code that is already set is never changed."""
+    from sqlalchemy import select
+
+    from ier.db.models import Instrument
+    by_isin = {}
+    for row in client.list_scrips():
+        isin, code = str(row.get("ISIN_NUMBER") or "").strip().upper(), str(row.get("SCRIP_CD") or "").strip()
+        if len(isin) == 12 and code.isdigit():
+            by_isin[isin] = code
+    out = {"set": 0, "already": 0, "not_found": 0}
+    for inst in session.scalars(select(Instrument).where(Instrument.nse_code.is_not(None))):
+        if inst.bse_code:
+            out["already"] += 1
+        elif inst.isin in by_isin:
+            inst.bse_code = by_isin[inst.isin]
+            out["set"] += 1
+        else:
+            out["not_found"] += 1
+    session.flush()
+    return out
