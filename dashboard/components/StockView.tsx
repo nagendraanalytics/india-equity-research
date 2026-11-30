@@ -12,6 +12,7 @@ import { Help } from "./board";
 import { Sparkline, ScoreCell } from "./charts";
 import type { HistoryResponse, StockDetail, WatchlistResponse } from "../lib/types";
 import { AlgoCard } from "./AlgoCard";
+import { DriversPanel } from "./DriversPanel";
 import { Freshness } from "./Freshness";
 import { ErrorBox, Loading, RatingBadge, Value, fmt } from "./ui";
 
@@ -108,6 +109,8 @@ export function StockView({ isin }: { isin: string }) {
             {flags.length ? <ul className="flags">{flags.map((t, i) => <li key={i}>{t}</li>)}</ul> : <p className="muted">No red flags.</p>}</div>
         ) : null}
       </div>
+
+      <DriversPanel isin={isin} />
 
       <details className="evidence-box">
         <summary>Show the evidence</summary>

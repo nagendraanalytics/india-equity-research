@@ -743,6 +743,39 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
         return {**stock_item(r), "agent_id": agent_id, "sub_scores": r.sub_scores,
                 "benefits": r.benefits, "risks": r.risks, "red_flags": r.red_flags, "signal": sig}
 
+    @app.get("/stocks/{isin}/drivers", response_model=S.DriversOut)
+    def stock_drivers(isin: str, s: Session = Depends(db)):
+        """Which indicators move this company's score, and what changed since the previous run."""
+        from ier.graph.company import rules_path_for
+        from ier.rules.engine import evaluate
+        inst = s.scalar(select(Instrument).where(Instrument.isin == isin))
+        if inst is None:
+            raise HTTPException(404, f"unknown ISIN {isin!r}")
+        res = evaluate(inst.id, rules_path_for(s, inst.id), s)
+        cards = s.scalars(select(Scorecard).where(Scorecard.instrument_id == inst.id)
+                          .order_by(Scorecard.run_date.desc()).limit(2)).all()
+        changes = None
+        if len(cards) == 2:
+            new, old = cards
+            def delta(a, b):
+                return None if a is None or b is None else round(a - b, 1)
+            subs = []
+            for name, cur in (new.sub_scores or {}).items():
+                prev = (old.sub_scores or {}).get(name)
+                if cur is not None and prev is not None and round(cur - prev, 1) != 0:
+                    subs.append({"name": name, "previous": prev, "current": cur,
+                                 "delta": round(cur - prev, 1)})
+            subs.sort(key=lambda d: abs(d["delta"]), reverse=True)
+            changes = {"run_date": new.run_date, "previous_run_date": old.run_date,
+                       "long_delta": delta(new.long_term_score, old.long_term_score),
+                       "short_delta": delta(new.short_term_score, old.short_term_score),
+                       "sub_scores": subs}
+        drivers = sorted(res.details, key=lambda d: abs(d["effect"]), reverse=True)
+        return {"isin": isin, "rules_version": res.rules_version, "long_term": res.long_term,
+                "short_term": res.short_term, "drivers": drivers,
+                "missing": [{"metric": m} for m in res.missing], "notes": res.notes,
+                "changes": changes}
+
     @app.get("/stocks/{isin}/history", response_model=S.HistoryOut)
     def stock_history(isin: str, limit: int = Query(60, ge=1, le=365), s: Session = Depends(db)):
         inst = s.scalar(select(Instrument).where(Instrument.isin == isin))

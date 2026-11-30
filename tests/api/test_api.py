@@ -965,3 +965,37 @@ def test_stocks_expose_cap_class_and_filter_by_it(client, factory):
     assert names("cap=unclassified&sort=name") == ["Gamma Ltd"]
     assert client.get("/stocks?cap=Jumbo").status_code == 422
     assert client.get(f"/stocks/{w['isin_a']}").json()["cap_class"] == "Large"
+
+
+def test_stock_drivers_explain_each_indicator_and_the_change_since_the_last_run(client, factory):
+    from ier.db.models import Source
+    w = world(factory)
+    isin = w["isin_a"]
+
+    def facts(s):
+        src = Source(url="http://example.test/f", type="filing", tier=1)
+        s.add(src)
+        s.flush()
+        s.add(Fact(instrument_id=w["a"], source_id=src.id, metric="operating_margin", value=40.0,
+                   period="FY26", period_end=date(2026, 3, 31)))
+    commit(factory, facts)
+
+    def card(day, long, short, subs):
+        def go(s):
+            s.add(Scorecard(instrument_id=w["a"], run_date=day, long_term_score=long,
+                            short_term_score=short, confidence="low", rules_version="v1",
+                            sub_scores=subs, benefits=[], risks=[], red_flags=[]))
+        commit(factory, go)
+    card(TODAY - timedelta(days=7), 60.0, 50.0, {"quality": 60.0, "growth": 70.0})
+    card(TODAY, 52.0, 48.0, {"quality": 60.0, "growth": 40.0})
+
+    body = client.get(f"/stocks/{isin}/drivers").json()
+    assert body["isin"] == isin
+    om = next(d for d in body["drivers"] if d["metric"] == "operating_margin")
+    assert om["value"] == 40.0 and om["effect"] > 0
+    assert "attrition" in [m["metric"] for m in body["missing"]]
+    ch = body["changes"]
+    assert ch["previous_run_date"] == str(TODAY - timedelta(days=7))
+    assert ch["long_delta"] == -8.0 and ch["short_delta"] == -2.0
+    assert ch["sub_scores"] == [{"name": "growth", "previous": 70.0, "current": 40.0, "delta": -30.0}]
+    assert client.get("/stocks/INE0000NOPE0/drivers").status_code == 404

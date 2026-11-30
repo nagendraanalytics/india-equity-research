@@ -73,3 +73,39 @@ describe("company page for a first-time reader", () => {
     expect(story).toHaveTextContent(/research reading, not an instruction/i);
   });
 });
+
+const DRIVERS = {
+  isin: "INE000A01011", rules_version: "it-1", long_term: 62, short_term: 48, label: "x", notes: [],
+  drivers: [
+    { metric: "operating_margin", sub_score: "quality", horizon: "long", value: 28, benchmark: 22, benchmark_source: "default", comparison: "higher_better", score: 63.6, weight: 1, effect: 6.8 },
+    { metric: "debt_equity", sub_score: "balance_sheet", horizon: "long", value: 0.4, benchmark: 0.1, benchmark_source: "industry median", comparison: "lower_better", score: 0, weight: 1, effect: -25 },
+  ],
+  missing: [{ metric: "attrition" }],
+  changes: { run_date: "2026-11-30", previous_run_date: "2026-11-23", long_delta: -8, short_delta: -2,
+    sub_scores: [{ name: "growth", previous: 70, current: 40, delta: -30 }] },
+};
+
+describe("what moves this score", () => {
+  it("lists each indicator with its effect, the missing data and what changed since the last run", async () => {
+    installFetch({ ...routes(), "GET /stocks/INE000A01011/drivers": DRIVERS });
+    render(<StockView isin="INE000A01011" />);
+    const panel = await screen.findByTestId("drivers");
+    const rows = within(panel).getAllByTestId("driver-row");
+    expect(rows[0]).toHaveTextContent("Debt equity");           // biggest effect first
+    expect(rows[0]).toHaveTextContent("-25.0");
+    expect(rows[0]).toHaveClass("drv-down");
+    expect(rows[1]).toHaveTextContent("Operating margin");
+    expect(rows[1]).toHaveTextContent("+6.8");
+    expect(within(panel).getByTestId("drivers-missing")).toHaveTextContent("Attrition");
+    const ch = within(panel).getByTestId("drivers-changes");
+    expect(ch).toHaveTextContent(/long-term -8\.0/i);
+    expect(ch).toHaveTextContent(/growth 70 to 40/i);
+  });
+
+  it("stays out of the way when the drivers cannot be loaded", async () => {
+    installFetch(routes());
+    render(<StockView isin="INE000A01011" />);
+    await screen.findByTestId("verdict");
+    expect(screen.queryByTestId("drivers")).not.toBeInTheDocument();
+  });
+});

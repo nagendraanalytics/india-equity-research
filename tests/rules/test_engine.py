@@ -300,3 +300,21 @@ def test_technical_rules_in_every_sector_file_use_the_wider_scale():
                 found += 1
                 assert rule.get("scale") == 5.0, f"{f.name}: {rule['metric']}"
     assert found == 20
+
+
+def test_details_list_each_scored_rule_with_its_effect_and_the_missing_ones(session):
+    inst = make_instrument(session)
+    add_facts(session, inst, {"operating_margin": 40.0, "revenue_growth": 12.0})
+    res = evaluate(inst.id, IT_RULES, session)
+    by = {d["metric"]: d for d in res.details}
+    om = by["operating_margin"]
+    assert set(om) >= {"metric", "sub_score", "horizon", "value", "benchmark", "benchmark_source",
+                       "score", "weight", "effect"}
+    assert om["value"] == 40.0 and om["benchmark_source"] == "default"
+    assert om["score"] > 50 and om["effect"] > 0          # above the benchmark pushes the score up
+    assert "attrition" not in by and "attrition" in res.missing
+    for h in ("long", "short"):                            # effects add up to score minus 50
+        rows = [d for d in res.details if d["horizon"] == h]
+        if rows:
+            total = res.long_term if h == "long" else res.short_term
+            assert sum(d["effect"] for d in rows) == pytest.approx(total - 50.0)

@@ -149,3 +149,14 @@ export type AlgoUniverse = { algo: AlgoInfo; items: UniverseItem[]; count: numbe
 export interface MarketIndexResponse { cap: string; series: string; note: string; points: Array<{ day: string; value: number }> }
 
 export interface Me { id: number; email: string; whatsapp_number: string | null; digest_opt_in: boolean; email_digest_opt_in: boolean; role: "customer" | "admin" }
+
+export interface Driver {
+  metric: string; sub_score: string; horizon: "long" | "short"; value: number; benchmark: number;
+  benchmark_source: string; comparison: "higher_better" | "lower_better"; score: number; weight: number; effect: number;
+}
+export interface DriversResponse {
+  isin: string; rules_version: string; long_term: number | null; short_term: number | null;
+  drivers: Driver[]; missing: Array<{ metric: string }>; notes: string[]; label: string;
+  changes: null | { run_date: string; previous_run_date: string; long_delta: number | null; short_delta: number | null;
+    sub_scores: Array<{ name: string; previous: number; current: number; delta: number }> };
+}

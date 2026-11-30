@@ -318,6 +318,50 @@ class HistoryOut(_ListMeta):
     label: str = SIGNAL_LABEL
 
 
+class Driver(BaseModel):
+    metric: str
+    sub_score: str
+    horizon: str
+    value: float
+    benchmark: float
+    benchmark_source: str
+    comparison: str
+    score: float
+    weight: float
+    effect: float  # points added to (or taken from) the horizon score, relative to a neutral 50
+
+
+class MissingDriver(BaseModel):
+    metric: str
+
+
+class SubScoreChange(BaseModel):
+    name: str
+    previous: float
+    current: float
+    delta: float
+
+
+class DriverChanges(BaseModel):
+    run_date: date
+    previous_run_date: date
+    long_delta: float | None
+    short_delta: float | None
+    sub_scores: list[SubScoreChange]
+
+
+class DriversOut(BaseModel):
+    isin: str
+    rules_version: str
+    long_term: float | None
+    short_term: float | None
+    drivers: list[Driver]
+    missing: list[MissingDriver]
+    notes: list[str]
+    changes: DriverChanges | None
+    label: str = SIGNAL_LABEL
+
+
 class IndexPoint(BaseModel):
     day: date
     value: float

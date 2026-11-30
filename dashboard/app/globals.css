@@ -445,3 +445,7 @@ a.wl-follow { text-decoration:none; display:inline-block; }
 .rp-size, .rp-sector, .rp-co { margin:6px 0; } .rp-sector { margin-left:14px; } .rp-co { margin-left:14px; }
 .rp-size > summary, .rp-sector > summary, .rp-co > summary { cursor:pointer; display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid #22304d; } .rp-size > summary { font-weight:600; font-size:16px; } .rp-size > summary span, .rp-sector > summary span, .rp-co > summary span { color:#9fb2d4; font-size:13px; font-weight:400; }
 .rp-co-body { padding:6px 0 10px; } .rp-co-body p { margin:6px 0; max-width:85ch; font-size:15px; line-height:1.6; color:#c9d6ee; }
+
+/* Company page: what moves this score */
+.drv { margin-top:16px; } .drv h3 { margin:0 0 4px; } .drv table { width:100%; } .drv td, .drv th { padding:7px 10px; vertical-align:middle; text-align:left; }
+.drv .num { font-variant-numeric:tabular-nums; font-family:var(--mono); } .drv-up b { color:#2bf0a0; } .drv-down b { color:#ff5c7a; }

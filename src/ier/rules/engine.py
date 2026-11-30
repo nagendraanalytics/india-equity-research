@@ -37,6 +37,9 @@ class RuleResult:
     rules_version: str
     missing: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    # One entry per rule that was scored: its value, benchmark, 0-100 score, weight and `effect`,
+    # the points it adds to (or takes from) its horizon score relative to a neutral 50.
+    details: list[dict] = field(default_factory=list)
 
 
 _RULE_KEYS = ("metric", "comparison", "benchmark", "weight", "horizon", "sub_score")
@@ -165,6 +168,7 @@ def evaluate(
     by_horizon: dict[str, list[tuple[float, float]]] = {h: [] for h in HORIZONS}
     by_sub = {name: [] for name in SUB_SCORES}
     missing: list[str] = []
+    details: list[dict] = []
     for rule in cfg.get("rules", []):
         sub = rule["sub_score"]
         value = value_of(rule["metric"])
@@ -177,6 +181,10 @@ def evaluate(
         weight = float(rule["weight"])
         by_sub[sub].append((score, weight))
         by_horizon[rule["horizon"]].append((score, weight))
+        details.append({"metric": rule["metric"], "sub_score": sub, "horizon": rule["horizon"],
+                        "value": value, "benchmark": benchmark,
+                        "benchmark_source": "default" if median is None else "industry median",
+                        "comparison": rule["comparison"], "score": score, "weight": weight})
 
     red_flags: list[str] = []
     for rf in cfg.get("red_flags", []):
@@ -184,6 +192,9 @@ def evaluate(
         if value is not None and _OPS[rf["operator"]](value, rf["threshold"]):
             red_flags.append(rf["message"].format(value=value, threshold=rf["threshold"]))
 
+    for d in details:
+        total_w = sum(w for _, w in by_horizon[d["horizon"]])
+        d["effect"] = (d["score"] - 50.0) * d["weight"] / total_w
     missing = sorted(set(missing))
     notes = [f"Missing data for: {', '.join(missing)}"] if missing else []
     if undated:
@@ -197,4 +208,5 @@ def evaluate(
         rules_version=str(cfg["version"]),
         missing=missing,
         notes=notes,
+        details=details,
     )
