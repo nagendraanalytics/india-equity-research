@@ -41,12 +41,14 @@ rules:
     horizon: long
     sub_score: sector_tailwind
   - metric: price_vs_sma200         # 
+    scale: 5.0       # wider range: 50 at the benchmark, +/-50 per 50 points (PLACEHOLDER, uncalibrated)
     comparison: higher_better
     benchmark: 10.0  # PLACEHOLDER, uncalibrated
     weight: 1.0
     horizon: short
     sub_score: momentum
   - metric: momentum_3m             # 
+    scale: 5.0       # wider range: 50 at the benchmark, +/-50 per 50 points (PLACEHOLDER, uncalibrated)
     comparison: higher_better
     benchmark: 10.0  # PLACEHOLDER, uncalibrated
     weight: 1.0

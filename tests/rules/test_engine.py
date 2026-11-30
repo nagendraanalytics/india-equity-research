@@ -275,3 +275,28 @@ def test_tier3_fact_never_shadows_an_older_tier1_fact(session):
     _fact(session, inst, "revenue_growth", 20.0, "FY2026", tier=2)
     rr = evaluate(inst.id, IT_RULES, session)
     assert rr.sub_scores["quality"] > 50 and rr.sub_scores["growth"] > 50
+
+
+def test_scale_widens_the_range_a_rule_can_tell_apart():
+    from ier.rules.engine import score_value
+    assert score_value(-10.0, 10.0, "higher_better") == 0.0                 # default scale: floors quickly
+    assert score_value(-10.0, 10.0, "higher_better", scale=5.0) == pytest.approx(30.0)
+    assert score_value(10.0, 10.0, "higher_better", scale=5.0) == 50.0
+    assert score_value(30.0, 10.0, "higher_better", scale=5.0) == pytest.approx(70.0)
+    with pytest.raises(ValueError):
+        score_value(1.0, 10.0, "higher_better", scale=0)
+
+
+def test_technical_rules_in_every_sector_file_use_the_wider_scale():
+    from pathlib import Path
+
+    import yaml
+    import ier.rules.engine as eng
+    cfg_dir = Path(eng.__file__).parent / "config"
+    found = 0
+    for f in cfg_dir.glob("*.yaml"):
+        for rule in (yaml.safe_load(f.read_text(encoding="utf-8")) or {}).get("rules", []):
+            if rule["metric"] in ("price_vs_sma200", "momentum_3m"):
+                found += 1
+                assert rule.get("scale") == 5.0, f"{f.name}: {rule['metric']}"
+    assert found == 20

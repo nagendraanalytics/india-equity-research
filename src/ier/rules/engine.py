@@ -21,8 +21,9 @@ MEDIAN_SUFFIX = "_industry_median"
 # Bump whenever scoring CODE changes results (score_value, fact selection, weighting): it is
 # part of the company run fingerprint, so unchanged-input skips do not keep stale scores.
 # History: 1 = original; 2 = latest fact by period end, Tier 1/2 facts only (final review F1/F9);
-# 3 = targeted extraction (rules metric names, aliases) and derived debt_equity/revenue_growth.
-SCORING_CODE_VERSION = "3"
+# 3 = targeted extraction (rules metric names, aliases) and derived debt_equity/revenue_growth;
+# 4 = optional per-rule `scale`, used by the price technicals.
+SCORING_CODE_VERSION = "4"
 MAX_TIER = 2  # only Tier 1/2 sources are evidence; Tier 3 (forums, chatter) is never scored
 _OPS = {"gt": operator.gt, "gte": operator.ge, "lt": operator.lt, "lte": operator.le}
 
@@ -106,16 +107,20 @@ def _latest(session: Session, instrument_id: int, metric: str,
     return value
 
 
-def score_value(value: float, benchmark: float, comparison: str) -> float:
+def score_value(value: float, benchmark: float, comparison: str, scale: float = 1.0) -> float:
     """Map a value to 0-100 against a benchmark (higher score is always better).
 
     PLACEHOLDER, uncalibrated scale: 50 at the benchmark, +/-50 per 100% relative
     deviation (relative to abs(benchmark)), clamped to [0, 100]. A zero benchmark
     has no relative scale, so the absolute difference is used instead; a negative
-    benchmark uses abs(benchmark) as the denominator.
+    benchmark uses abs(benchmark) as the denominator. `scale` (default 1) divides the relative
+    deviation, so scale 5 means +/-50 per 500%: a wider range for readings that swing a lot, such as
+    price moves in percent.
     """
+    if not scale > 0:
+        raise ValueError(f"scale must be positive, got {scale!r}")
     diff = value - benchmark
-    rel = diff / abs(benchmark) if benchmark else diff
+    rel = (diff / abs(benchmark) if benchmark else diff) / scale
     if comparison == "lower_better":
         rel = -rel
     elif comparison != "higher_better":
@@ -168,7 +173,7 @@ def evaluate(
             continue
         median = _latest(session, instrument_id, rule["metric"] + MEDIAN_SUFFIX)
         benchmark = rule["benchmark"] if median is None else median
-        score = score_value(value, benchmark, rule["comparison"])
+        score = score_value(value, benchmark, rule["comparison"], float(rule.get("scale", 1.0)))
         weight = float(rule["weight"])
         by_sub[sub].append((score, weight))
         by_horizon[rule["horizon"]].append((score, weight))
