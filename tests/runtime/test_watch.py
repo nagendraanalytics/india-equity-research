@@ -80,3 +80,40 @@ def test_feed_files_change_the_fingerprint(tmp_path):
     assert folder_fingerprints(tmp_path)[ISIN] != before
     _file(tmp_path, ISIN, "social__x__2026-11-13.json", "{}")
     assert folder_fingerprints(tmp_path)[ISIN] != before
+
+
+def test_a_restarted_watcher_does_not_requeue_folders_it_already_queued(factory, tmp_path):
+    """The `seen` map used to live only in memory, so every restart queued every company again."""
+    from ier.runtime.watch import load_seen
+    _setup(factory)
+    _file(tmp_path, ISIN, "results__Q2__2026-10-16.txt", "a")
+    with factory() as s:
+        assert len(watch_once(s, tmp_path, {})) == 1
+        s.commit()
+    with factory() as s:
+        seen = load_seen(s)                                # what a new process starts with
+        assert list(seen) == [ISIN]
+        assert watch_once(s, tmp_path, seen) == []
+        s.commit()
+    assert len(_jobs(factory)) == 1
+
+
+def test_a_changed_folder_is_still_queued_after_a_restart(factory, tmp_path):
+    from ier.runtime.watch import load_seen
+    _setup(factory)
+    _file(tmp_path, ISIN, "results__Q2__2026-10-16.txt", "a")
+    with factory() as s:
+        watch_once(s, tmp_path, {})
+        for j in s.scalars(select(Job)).all():
+            j.status = "done"             # the first run finished, so a new change is a new job
+        s.commit()
+    _file(tmp_path, ISIN, "results__Q3__2027-01-16.txt", "new filing")
+    with factory() as s:
+        assert len(watch_once(s, tmp_path, load_seen(s))) == 1
+
+
+def test_load_seen_is_empty_when_nothing_was_ever_queued(factory):
+    from ier.runtime.watch import load_seen
+    _setup(factory)
+    with factory() as s:
+        assert load_seen(s) == {}
