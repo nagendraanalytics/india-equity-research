@@ -8,7 +8,7 @@ import { installFetch, tradingWords } from "./helpers";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/account" }));
 
-const ME = { id: 1, email: "a@example.com", whatsapp_number: null, digest_opt_in: false };
+const ME = { id: 1, email: "a@example.com", whatsapp_number: null, digest_opt_in: false, email_digest_opt_in: false };
 
 beforeEach(() => localStorage.clear());
 
@@ -27,6 +27,36 @@ describe("account page", () => {
     expect(await screen.findByText("Saved")).toBeInTheDocument();
     expect(body).toEqual({ number: "+91 98450 12345", opt_in: true });
     expect(tradingWords(container.textContent ?? "")).toEqual([]);
+  });
+
+  it("turns the morning and evening email summaries on and off straight away", async () => {
+    const bodies: any[] = [];
+    installFetch({
+      "GET /auth/me": ME,
+      "PUT /auth/email-digest": (_u: URL, init?: RequestInit) => {
+        const b = JSON.parse(String(init?.body)); bodies.push(b); return { ...ME, email_digest_opt_in: b.opt_in };
+      },
+    });
+    const { container } = render(<AccountView />);
+    const box = await screen.findByLabelText(/morning and evening email/i);
+    expect(box).not.toBeChecked();
+    expect(container.textContent).toContain("a@example.com");
+    fireEvent.click(box);
+    expect(await screen.findByText("Email summaries are on")).toBeInTheDocument();
+    expect(box).toBeChecked();
+    fireEvent.click(box);
+    expect(await screen.findByText("Email summaries are off")).toBeInTheDocument();
+    expect(bodies).toEqual([{ opt_in: true }, { opt_in: false }]);
+    expect(tradingWords(container.textContent ?? "")).toEqual([]);
+  });
+
+  it("puts the box back and shows the reason when the email choice is not saved", async () => {
+    installFetch({ "GET /auth/me": ME, "PUT /auth/email-digest": { status: 500, body: { detail: "try again" } } });
+    render(<AccountView />);
+    const box = await screen.findByLabelText(/morning and evening email/i);
+    fireEvent.click(box);
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(box).not.toBeChecked();
   });
 
   it("starts from the saved settings", async () => {

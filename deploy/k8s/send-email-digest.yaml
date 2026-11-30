@@ -1,0 +1,73 @@
+# Email watchlist summaries (python -m ier.runtime send-email-digest --slot morning|evening), sent to the
+# account email of each person who opted in on the Account page.
+#   morning: Tuesday to Saturday at 08:00 IST (02:30 UTC), after the evening price scoring
+#   evening: Monday to Friday at 18:30 IST (13:00 UTC)
+# Until IER_SMTP_USER and IER_SMTP_PASSWORD exist in ier-secrets (deploy/create-secrets.sh) the command exits
+# with a message and sends nothing.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: send-email-digest-morning
+spec:
+  schedule: "30 2 * * 2-6"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        spec:
+          restartPolicy: Never
+          imagePullSecrets:
+            - name: ghcr-pull
+          securityContext:
+            runAsUser: 65534
+            runAsGroup: 65534
+          containers:
+            - name: send-email-digest
+              image: ghcr.io/nagendraanalytics/ier-api
+              command: ["python", "-m", "ier.runtime", "send-email-digest", "--slot", "morning"]
+              env:
+                - name: HOME
+                  value: /tmp
+              envFrom:
+                - secretRef:
+                    name: ier-secrets
+              resources:
+                requests: {memory: 128Mi, cpu: 50m}
+                limits: {memory: 256Mi}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: send-email-digest-evening
+spec:
+  schedule: "0 13 * * 1-5"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        spec:
+          restartPolicy: Never
+          imagePullSecrets:
+            - name: ghcr-pull
+          securityContext:
+            runAsUser: 65534
+            runAsGroup: 65534
+          containers:
+            - name: send-email-digest
+              image: ghcr.io/nagendraanalytics/ier-api
+              command: ["python", "-m", "ier.runtime", "send-email-digest", "--slot", "evening"]
+              env:
+                - name: HOME
+                  value: /tmp
+              envFrom:
+                - secretRef:
+                    name: ier-secrets
+              resources:
+                requests: {memory: 128Mi, cpu: 50m}
+                limits: {memory: 256Mi}

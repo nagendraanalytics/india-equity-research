@@ -44,6 +44,43 @@ function Settings({ me }: { me: Me }) {
   );
 }
 
+function EmailSettings({ me }: { me: Me }) {
+  const [on, setOn] = useState(me.email_digest_opt_in);
+  const [state, setState] = useState<"idle" | "saving">("idle");
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+
+  const change = async (next: boolean) => {
+    setOn(next);
+    setState("saving");
+    setError(null);
+    setNote(null);
+    try {
+      const saved = await apiPutJson<Me>("/auth/email-digest", { opt_in: next });
+      setOn(saved.email_digest_opt_in);
+      setNote(saved.email_digest_opt_in ? "Email summaries are on" : "Email summaries are off");
+    } catch (err) {
+      setOn(!next);
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setState("idle");
+    }
+  };
+
+  return (
+    <div className="sb-card lg-form">
+      <h3>Email summary</h3>
+      <p className="sb-sub">A short summary of your watchlist every morning and evening, sent to {me.email}. Turn it off any time.</p>
+      <label className="ac-check">
+        <input type="checkbox" checked={on} disabled={state === "saving"} onChange={(e) => change(e.target.checked)} />
+        Send me a morning and evening email summary
+      </label>
+      {error ? <p role="alert" className="sb-down">{error}</p> : null}
+      {note ? <p className="sb-up">{note}</p> : null}
+    </div>
+  );
+}
+
 export function AccountView() {
   const res = useApi<Me>("/auth/me");
   if (res.state === "loading") return <Loading what="your account" />;
@@ -67,6 +104,7 @@ export function AccountView() {
         </div>
       </div>
       <Settings me={res.data} />
+      <EmailSettings me={res.data} />
     </section>
   );
 }

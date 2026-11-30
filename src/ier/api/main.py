@@ -580,7 +580,7 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
 
     def user_out(user: User) -> dict:
         return {"id": user.id, "email": user.email, "whatsapp_number": user.whatsapp_number,
-                "digest_opt_in": user.digest_opt_in}
+                "digest_opt_in": user.digest_opt_in, "email_digest_opt_in": user.email_digest_opt_in}
 
     def bearer_token(authorization: str | None, ier_token: str | None = None) -> str | None:
         """The dashboard sends X-IER-Token because the web front door's own login owns the
@@ -642,6 +642,12 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
             raise HTTPException(422, "enter your WhatsApp number with the country code, for example +91 98450 12345")
         user.whatsapp_number = digits or None
         user.digest_opt_in = body.opt_in
+        s.commit()
+        return user_out(user)
+
+    @app.put("/auth/email-digest", response_model=S.UserOut)
+    def email_digest_settings(body: S.EmailDigestSettings, user: User = Depends(current_user), s: Session = Depends(db)):
+        user.email_digest_opt_in = body.opt_in
         s.commit()
         return user_out(user)
 

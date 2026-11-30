@@ -262,6 +262,7 @@ class UserOut(BaseModel):
     email: str
     whatsapp_number: str | None = None
     digest_opt_in: bool = False
+    email_digest_opt_in: bool = False
 
 
 class WhatsAppSettings(BaseModel):
@@ -489,3 +490,7 @@ class ChartOut(BaseModel):
     markers: list[dict[str, Any]]
     caption: str
     as_of: str | None = None
+
+
+class EmailDigestSettings(BaseModel):
+    opt_in: bool

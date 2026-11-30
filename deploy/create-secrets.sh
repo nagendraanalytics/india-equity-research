@@ -19,6 +19,8 @@ ask KITE_SEC "Kite API secret (Enter to skip)" optional
 ask FRED     "FRED API key (Enter to skip)" optional
 ask WA_TOKEN "WhatsApp Cloud API access token (Enter to skip)" optional
 ask WA_PHONE "WhatsApp phone number ID (Enter to skip)" optional
+ask SMTP_USER "Email sender address, for the email summaries (Enter to skip)" optional
+ask SMTP_PASS "Email app password (Enter to skip)" optional
 
 kubectl -n ier create secret generic ier-secrets \
   --from-literal=POSTGRES_PASSWORD="$PGPASS" \
@@ -29,6 +31,8 @@ kubectl -n ier create secret generic ier-secrets \
   --from-literal=IER_FRED_API_KEY="$FRED" \
   --from-literal=IER_WHATSAPP_TOKEN="$WA_TOKEN" \
   --from-literal=IER_WHATSAPP_PHONE_ID="$WA_PHONE" \
+  --from-literal=IER_SMTP_USER="$SMTP_USER" \
+  --from-literal=IER_SMTP_PASSWORD="$SMTP_PASS" \
   --dry-run=client -o yaml | kubectl apply -f -
 
 echo
