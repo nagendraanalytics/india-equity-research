@@ -1,5 +1,6 @@
+import { AdminGate } from "../../components/AdminGate";
 import { FleetView } from "../../components/FleetView";
 
 export default function Page() {
-  return <FleetView />;
+  return <AdminGate><FleetView /></AdminGate>;
 }

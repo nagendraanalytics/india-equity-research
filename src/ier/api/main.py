@@ -150,7 +150,8 @@ def settled_watermark(s: Session, grace: float) -> int:
 
 def create_app(session_factory: Callable[[], Session] | None = None, *, poll_interval: float = 0.5,
                keepalive_interval: float = 15.0, gap_grace: float = 2.0,
-               today: Callable[[], date] = date.today, config: dict | None = None) -> FastAPI:
+               today: Callable[[], date] = date.today, config: dict | None = None,
+               admin_guard: bool = True) -> FastAPI:
     """Build the API. `session_factory` (default: ier.db.session.get_session, resolved on first
     use so importing needs no database) is called per request / per stream poll."""
     cfg = {**load_api_config(), **(config or {})}
@@ -171,6 +172,48 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
             yield s
         finally:
             s.close()
+
+    # who is calling -----------------------------------------------------------------------
+    def bearer_token(authorization: str | None, ier_token: str | None = None) -> str | None:
+        """The dashboard sends X-IER-Token; a Bearer header still works for scripts."""
+        if ier_token and ier_token.strip():
+            return ier_token.strip()
+        if authorization and authorization.lower().startswith("bearer "):
+            return authorization[7:].strip() or None
+        return None
+
+    def user_for(s: Session, raw: str | None) -> User | None:
+        if not raw:
+            return None
+        return s.scalar(select(User).join(AuthToken, AuthToken.user_id == User.id)
+                        .where(AuthToken.token_hash == A.token_hash(raw),
+                               AuthToken.expires_at > datetime.now(timezone.utc)))
+
+    def current_user(authorization: str | None = Header(default=None),
+                     x_ier_token: str | None = Header(default=None), s: Session = Depends(db)) -> User:
+        user = user_for(s, bearer_token(authorization, x_ier_token))
+        if user is None:
+            raise HTTPException(401, "log in to continue")
+        return user
+
+    def require_admin(user: User = Depends(current_user)) -> User:
+        if user.role != "admin":
+            raise HTTPException(403, "this area is for administrators")
+        return user
+
+    def stream_admin(authorization: str | None = Header(default=None),
+                     x_ier_token: str | None = Header(default=None), token: str | None = Query(None)) -> None:
+        """The browser's EventSource cannot set headers, so the stream also accepts ?token=.
+        It uses its own short session: nothing is held open for the life of the stream."""
+        with session_factory() as s:
+            user = user_for(s, bearer_token(authorization, x_ier_token) or (token or "").strip() or None)
+            if user is None:
+                raise HTTPException(401, "log in to continue")
+            if user.role != "admin":
+                raise HTTPException(403, "this area is for administrators")
+
+    admin = [Depends(require_admin)] if admin_guard else []
+    admin_stream = [Depends(stream_admin)] if admin_guard else []
 
     def fresh(as_of: date | None) -> dict:
         if as_of is None:
@@ -225,7 +268,7 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
                 "rules_version": r.sig_rules, **fresh(r.sig_date)}
 
     # agents ------------------------------------------------------------------------------
-    @app.get("/agents/tree", response_model=S.TreeOut)
+    @app.get("/agents/tree", response_model=S.TreeOut, dependencies=admin)
     def agents_tree(s: Session = Depends(db)):
         # one REPEATABLE READ snapshot for watermark and tree: the tree is exactly as new as
         # the watermark, and an in-flight lower id is never covered by it
@@ -237,7 +280,7 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
             raise HTTPException(404, str(exc)) from None
         return {"last_event_id": last, "tree": _node(root)}
 
-    @app.get("/agents/summary", response_model=S.SummaryOut)
+    @app.get("/agents/summary", response_model=S.SummaryOut, dependencies=admin)
     def agents_summary(s: Session = Depends(db)):
         """Console header numbers. Declared before /agents/{agent_id} so 'summary' is not parsed
         as an id. 'Today' = since UTC midnight (same boundary as the tree's cost_today)."""
@@ -255,7 +298,7 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
                 "compute_model_seconds_today": float(secs), "failures_today": int(failures),
                 "last_event_id": settled_watermark(s, gap_grace)}
 
-    @app.get("/agents/metrics", response_model=S.MetricsOut)
+    @app.get("/agents/metrics", response_model=S.MetricsOut, dependencies=admin)
     def agents_metrics(s: Session = Depends(db)):
         """Chart series for the fleet dashboard (declared before /agents/{agent_id})."""
         s.connection(execution_options={"isolation_level": "REPEATABLE READ"})
@@ -293,7 +336,7 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
                                     for e in fails],
                 "last_event_id": settled_watermark(s, gap_grace)}
 
-    @app.get("/agents/activity", response_model=S.EventsOut)
+    @app.get("/agents/activity", response_model=S.EventsOut, dependencies=admin)
     def agents_activity(limit: int = Query(400, ge=1, le=2000), s: Session = Depends(db)):
         """Recent lifecycle events across ALL agents, newest first (pipeline dashboard).
         Declared before /agents/{agent_id}."""
@@ -307,7 +350,7 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
             raise HTTPException(404, f"unknown agent id {agent_id}")
         return a
 
-    @app.get("/agents/{agent_id}", response_model=S.AgentDetail)
+    @app.get("/agents/{agent_id}", response_model=S.AgentDetail, dependencies=admin)
     def agent_detail(agent_id: int, s: Session = Depends(db)):
         a = agent_or_404(s, agent_id)
         node = tree(s, agent_id)
@@ -343,7 +386,7 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
                 "message": (err.payload or {}).get("error") if isinstance(err.payload, dict) else None},
         }
 
-    @app.get("/agents/{agent_id}/events", response_model=S.EventsOut)
+    @app.get("/agents/{agent_id}/events", response_model=S.EventsOut, dependencies=admin)
     def agent_events(agent_id: int, limit: int = Query(100, ge=1, le=500),
                      before_id: int | None = Query(None, ge=0), s: Session = Depends(db)):
         """Newest first; page backwards with before_id."""
@@ -354,7 +397,7 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
         rows = s.scalars(q.order_by(AgentEvent.id.desc()).limit(limit)).all()
         return {"events": [_event_out(e) for e in rows]}
 
-    @app.post("/agents/{agent_id}/rerun", response_model=S.RerunOut)
+    @app.post("/agents/{agent_id}/rerun", response_model=S.RerunOut, dependencies=admin)
     def agent_rerun(agent_id: int, s: Session = Depends(db)):
         a = agent_or_404(s, agent_id)
         if a.role not in RERUNNABLE_ROLES:
@@ -374,14 +417,14 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
         return {"job_id": job.id, "agent_id": agent_id, "already_queued": already, "event_id": ev}
 
     # sources -----------------------------------------------------------------------------
-    @app.get("/sources", response_model=S.SourcesOut)
+    @app.get("/sources", response_model=S.SourcesOut, dependencies=admin)
     def sources(s: Session = Depends(db)):
         from ier.sources.service import list_sources
         out = list_sources(s)
         return {**out, "affects_score": False,
                 "note": "Display only: no source changes any score until it has been calibrated."}
 
-    @app.post("/sources/{source_id}/check", response_model=S.SourceOut)
+    @app.post("/sources/{source_id}/check", response_model=S.SourceOut, dependencies=admin)
     def source_check(source_id: str, s: Session = Depends(db)):
         """Run one source's connection check now (the Test button). Calls only the allow-listed
         hosts in ier.sources.connectors, GET only."""
@@ -397,7 +440,7 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
         return one
 
     # stream ------------------------------------------------------------------------------
-    @app.get("/stream")
+    @app.get("/stream", dependencies=admin_stream)
     async def stream(request: Request,
                      last_event_id_header: str | None = Header(None, alias="Last-Event-ID"),
                      last_event_id: str | None = Query(None)):
@@ -456,7 +499,7 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
                                  headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
     # analyst -----------------------------------------------------------------------------
-    @app.get("/analysts/{agent_id}", response_model=S.AnalystOut)
+    @app.get("/analysts/{agent_id}", response_model=S.AnalystOut, dependencies=admin)
     def analyst(agent_id: int, s: Session = Depends(db)):
         a = agent_or_404(s, agent_id)
         company = a
@@ -580,28 +623,8 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
 
     def user_out(user: User) -> dict:
         return {"id": user.id, "email": user.email, "whatsapp_number": user.whatsapp_number,
-                "digest_opt_in": user.digest_opt_in, "email_digest_opt_in": user.email_digest_opt_in}
-
-    def bearer_token(authorization: str | None, ier_token: str | None = None) -> str | None:
-        """The dashboard sends X-IER-Token because the web front door's own login owns the
-        Authorization header; a Bearer header still works for scripts."""
-        if ier_token and ier_token.strip():
-            return ier_token.strip()
-        if authorization and authorization.lower().startswith("bearer "):
-            return authorization[7:].strip() or None
-        return None
-
-    def current_user(authorization: str | None = Header(default=None),
-                     x_ier_token: str | None = Header(default=None), s: Session = Depends(db)) -> User:
-        raw = bearer_token(authorization, x_ier_token)
-        user = None
-        if raw:
-            user = s.scalar(select(User).join(AuthToken, AuthToken.user_id == User.id)
-                            .where(AuthToken.token_hash == A.token_hash(raw),
-                                   AuthToken.expires_at > datetime.now(timezone.utc)))
-        if user is None:
-            raise HTTPException(401, "log in to continue")
-        return user
+                "digest_opt_in": user.digest_opt_in, "email_digest_opt_in": user.email_digest_opt_in,
+                "role": user.role}
 
     @app.post("/auth/signup", response_model=S.SessionOut)
     def signup(body: S.Credentials, s: Session = Depends(db)):

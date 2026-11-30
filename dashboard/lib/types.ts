@@ -148,4 +148,4 @@ export type AlgoUniverse = { algo: AlgoInfo; items: UniverseItem[]; count: numbe
 
 export interface MarketIndexResponse { cap: string; series: string; note: string; points: Array<{ day: string; value: number }> }
 
-export interface Me { id: number; email: string; whatsapp_number: string | null; digest_opt_in: boolean; email_digest_opt_in: boolean }
+export interface Me { id: number; email: string; whatsapp_number: string | null; digest_opt_in: boolean; email_digest_opt_in: boolean; role: "customer" | "admin" }

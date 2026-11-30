@@ -270,6 +270,7 @@ class User(Base):
     digest_sent_on: Mapped[date | None] = mapped_column(Date)
     email_digest_opt_in: Mapped[bool] = mapped_column(default=False, server_default="false")
     email_sent_slot: Mapped[str | None] = mapped_column(String(24))
+    role: Mapped[str] = mapped_column(String(12), default="customer", server_default="customer")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

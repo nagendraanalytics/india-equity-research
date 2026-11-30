@@ -263,6 +263,7 @@ class UserOut(BaseModel):
     whatsapp_number: str | None = None
     digest_opt_in: bool = False
     email_digest_opt_in: bool = False
+    role: Literal["customer", "admin"] = "customer"
 
 
 class WhatsAppSettings(BaseModel):

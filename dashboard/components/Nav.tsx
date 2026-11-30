@@ -7,6 +7,7 @@ import { apiPost } from "../lib/api";
 import { AUTH_EVENT, clearToken, getToken } from "../lib/auth";
 
 import { FAMILIES } from "../lib/algos";
+import { useRole } from "../lib/useRole";
 
 type Item = { href: string; label: string; match?: (p: string) => boolean; sub?: Array<{ href: string; label: string }> };
 type Group = { title: string; items: Item[] };
@@ -22,7 +23,7 @@ const MARKET: Group = { title: "Market", items: [
   { href: "/learn", label: "Learn" },
 ] };
 
-/** Operations and engineering menus. A customer build would hide these; here they sit behind a toggle. */
+/** Operations and engineering menus: shown only to administrators, behind a toggle. */
 const ADMIN: Group = { title: "Admin", items: [
   { href: "/console", label: "Agent console", match: (p) => p === "/console" || p.startsWith("/analyst") || p.startsWith("/company") },
   { href: "/fleet", label: "Fleet" },
@@ -36,7 +37,8 @@ const inItem = (it: Item, p: string) => (it.match ? it.match(p) : p === it.href 
 export function Nav() {
   const path = usePathname() ?? "";
   const [open, setOpen] = useState(false);
-  const onAdmin = ADMIN.items.some((it) => inItem(it, path));
+  const isAdmin = useRole() === "admin";
+  const onAdmin = isAdmin && ADMIN.items.some((it) => inItem(it, path));
   const [adminOpen, setAdminOpen] = useState(onAdmin);
   const showAdmin = adminOpen || onAdmin;
   const close = () => setOpen(false);
@@ -82,10 +84,12 @@ export function Nav() {
       </div>
       <nav id="side-nav" className="side-nav" aria-label="Main">
         {renderGroup(MARKET)}
-        <div className="side-group">
-          <button type="button" className="side-title side-admin" aria-expanded={showAdmin} onClick={() => setAdminOpen(!showAdmin)}>Admin</button>
-          {showAdmin ? renderGroup({ ...ADMIN, title: "" }) : null}
-        </div>
+        {isAdmin ? (
+          <div className="side-group">
+            <button type="button" className="side-title side-admin" aria-expanded={showAdmin} onClick={() => setAdminOpen(!showAdmin)}>Admin</button>
+            {showAdmin ? renderGroup({ ...ADMIN, title: "" }) : null}
+          </div>
+        ) : null}
       </nav>
       <div className="side-account">
         {signedIn

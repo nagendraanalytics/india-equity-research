@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 
 import { apiGet, buildUrl } from "./api";
+import { getToken } from "./auth";
 import { applyEvent } from "./tree";
 import type { AgentEvent, TreeNode, TreeResponse } from "./types";
 
@@ -58,7 +59,7 @@ export function useLiveAgents(onEvent?: (ev: AgentEvent) => void, resyncMs = 30_
       timer = setTimeout(sync, resyncMs);
       if (typeof EventSource === "undefined") { setLive("unavailable"); return; }
       const floor = t.last_event_id;
-      const source = new EventSource(buildUrl("/stream", { last_event_id: String(floor) }));
+      const source = new EventSource(buildUrl("/stream", { last_event_id: String(floor), token: getToken() }));
       es = source;
       source.onopen = () => { if (es === source && !disposed) setLive("live"); };
       source.addEventListener("agent_event", (raw) => {

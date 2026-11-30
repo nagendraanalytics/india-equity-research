@@ -17,6 +17,7 @@ def make_app(factory):  # noqa: F811
     def make(**kw):
         kw.setdefault("poll_interval", 0.01)
         kw.setdefault("today", lambda: TODAY)
+        kw.setdefault("admin_guard", False)     # the older tests call admin routes anonymously
         return create_app(session_factory=factory, **kw)
     return make
 

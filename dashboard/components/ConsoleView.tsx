@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { API_BASE, ApiError, apiGet, apiPost, buildUrl } from "../lib/api";
+import { getToken } from "../lib/auth";
 import { applyEvent, resolveFocus, tierLabel } from "../lib/tree";
 import type { AgentEvent, RerunResponse, Summary, TreeNode, TreeResponse } from "../lib/types";
 import { Empty, ErrorBox, Loading } from "./ui";
@@ -101,7 +102,7 @@ export function ConsoleView({ resyncMs = RESYNC_MS, retryMs = RETRY_MS }: { resy
       applied.clear();
       const floor = t.last_event_id;
       // tree is in state; only now open the stream
-      const source = new EventSource(buildUrl("/stream", { last_event_id: String(floor) }));
+      const source = new EventSource(buildUrl("/stream", { last_event_id: String(floor), token: getToken() }));
       es = source;
       source.onopen = () => { if (es === source && !disposed) setLive("live"); };
       source.addEventListener("agent_event", (raw) => {

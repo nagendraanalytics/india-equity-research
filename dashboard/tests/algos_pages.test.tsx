@@ -13,9 +13,11 @@ import { CATALOGUE, ISIN, ROUTES, SERIES, STOCK } from "./algos_fixtures";
 import { installFetch, tradingWords } from "./helpers";
 
 describe("navigation", () => {
-  it("has an Algorithms link that is current on algorithm pages", () => {
+  it("has an Algorithms link that is current on algorithm pages", async () => {
+    localStorage.setItem("ier-token", "tok");
+    installFetch({ "GET /auth/me": { id: 1, email: "a@b.co", whatsapp_number: null, digest_opt_in: false, email_digest_opt_in: false, role: "admin" } });
     render(<Nav />);
-    expect(screen.getByRole("link", { name: "Algorithms" })).toHaveAttribute("aria-current", "page");
+    expect(await screen.findByRole("link", { name: "Algorithms" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "Stocks" })).not.toHaveAttribute("aria-current");
   });
 });
