@@ -123,3 +123,25 @@ describe("drill-down", () => {
     expect(companyProfile(none, [...ITEMS, none]).join(" ")).toMatch(/no price score yet/i);
   });
 });
+
+describe("price position up to the latest close", () => {
+  const dated = (name: string, as_of: string | null, o: Partial<StockItem> = {}) =>
+    co(name, "Software", "Large", 60, 60, "hold", { as_of, last_close: 1234.5, chg_1d_pct: -1.2, chg_1m_pct: 4.5, ...o });
+  const rows = [dated("A Ltd", "2026-11-27"), dated("B Ltd", "2026-11-27"), dated("C Ltd", "2026-11-12")];
+
+  it("states the close and the moves in a company profile", () => {
+    const t = companyProfile(rows[0], rows).join(" ");
+    expect(t).toContain("closed at ₹1,234.5 on 27 Nov 2026");
+    expect(t).toContain("-1.2% on the day");
+    expect(t).toContain("+4.5% over the past month");
+  });
+
+  it("warns when a company's price is older than the latest date in the data", () => {
+    expect(companyProfile(rows[2], rows).join(" ")).toContain("15 days older than the latest price date in the data (27 Nov 2026)");
+  });
+
+  it("overview names the latest price date and how many companies are current to it", () => {
+    const t = marketReport(rows).find((s) => s.id === "overview")!.paragraphs.join(" ");
+    expect(t).toContain("Latest price date in the data: 27 Nov 2026; 2 of 3 companies are current to it.");
+  });
+});

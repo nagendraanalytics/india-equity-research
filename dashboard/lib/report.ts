@@ -13,6 +13,15 @@ const whole = (v: number) => String(Math.round(v));
 const share = (n: number, of: number) => `${Math.round((n / of) * 100)}%`;
 const companies = (n: number) => (n === 1 ? "1 company" : `${n} companies`);
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function dayText(iso: string): string {
+  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
+  return `${d} ${MONTHS[m - 1]} ${y}`;
+}
+const dayNum = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 86400000;
+const latestDate = (items: StockItem[]) => items.map((s) => s.as_of).filter((d): d is string => !!d).sort().pop() ?? null;
+const signed = (v: number) => `${v > 0 ? "+" : ""}${one(v)}%`;
+
 function median(v: number[]): number {
   const s = [...v].sort((a, b) => a - b);
   const m = Math.floor(s.length / 2);
@@ -33,6 +42,8 @@ function bands(scored: Scored[]): ReportTable {
 }
 
 function overview(all: StockItem[], scored: Scored[]): ReportSection {
+  const latest = latestDate(all);
+  const current = latest ? all.filter((s) => s.as_of?.slice(0, 10) === latest.slice(0, 10)).length : 0;
   const scores = scored.map((s) => s.price_long_score);
   const strong = scores.filter((v) => v >= STRONG_AT).length;
   const weak = scores.filter((v) => v <= WEAK_AT).length;
@@ -43,6 +54,7 @@ function overview(all: StockItem[], scored: Scored[]): ReportSection {
       `${companies(all.length)} ${all.length === 1 ? "is" : "are"} tracked and ${scored.length} ${scored.length === 1 ? "has" : "have"} a price score (0 to 100, long-term).`,
       `The average score is ${one(mean(scores))} and the middle company scores ${one(median(scores))}.`,
       `Of the scored companies, ${strong} (${share(strong, scored.length)}) are strong and ${weak} (${share(weak, scored.length)}) are weak.`,
+      ...(latest ? [`Latest price date in the data: ${dayText(latest)}; ${current} of ${all.length} ${all.length === 1 ? "company is" : "companies are"} current to it.`] : []),
     ],
     table: bands(scored),
   };
@@ -267,10 +279,16 @@ export function companyProfile(s: StockItem, all: StockItem[]): string[] {
   const size = capLabel(s);
   const sizePeers = scored.filter((x) => capLabel(x) === size);
   if (sizePeers.length > 1) out.push(`Among ${size.toLowerCase()} companies (average ${one(mean(sizePeers.map((x) => x.price_long_score)))}), it is ${diff(v, mean(sizePeers.map((x) => x.price_long_score)), "size-group average").replace("the size-group average", "that average")}.`);
+  if (s.last_close !== null) {
+    const moves = [s.chg_1d_pct !== null && `${signed(s.chg_1d_pct)} on the day`, s.chg_1m_pct !== null && `${signed(s.chg_1m_pct)} over the past month`].filter(Boolean);
+    out.push(`It closed at ₹${s.last_close.toLocaleString("en-IN", { maximumFractionDigits: 2 })}${s.as_of ? ` on ${dayText(s.as_of)}` : ""}${moves.length ? `, ${moves.join(" and ")}` : ""}.`);
+  }
   const sh = s.price_short_score;
   if (sh !== null) out.push(sh < v - 15 ? `Its short-term score (${whole(sh)}) is well below its long-term score, so recent price action is weaker than the longer trend.`
     : sh > v + 15 ? `Its short-term score (${whole(sh)}) is well above its long-term score, so recent price action is stronger than the longer trend.`
     : `Its short-term score (${whole(sh)}) is close to its long-term score, so recent and longer-run price action agree.`);
-  if (s.stale) out.push("Its latest price is older than the other companies', so treat today's reading with care.");
+  const latest = latestDate(all);
+  if (latest && s.as_of && dayNum(latest) - dayNum(s.as_of) > 0) out.push(`Its price is ${dayNum(latest) - dayNum(s.as_of)} days older than the latest price date in the data (${dayText(latest)}), so treat this reading with care.`);
+  else if (s.stale) out.push("Its latest price is older than the other companies', so treat today's reading with care.");
   return out;
 }
