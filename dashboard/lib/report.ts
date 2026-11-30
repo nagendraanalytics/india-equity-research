@@ -196,6 +196,11 @@ function standsOut(all: StockItem[], scored: Scored[], groups: SectorGroup[]): R
     out.push(`${companies(rising.length)} ${rising.length === 1 ? "has a short-term score" : "have short-term scores"} well above ${rising.length === 1 ? "its" : "their"} long-term ${rising.length === 1 ? "score" : "scores"} (${names(rising)}), so recent price action is stronger than the longer trend.`);
   }
 
+  const rated = all.filter((s) => s.rating && s.rating !== "insufficient evidence").length;
+  if (rated < all.length) {
+    out.push(`${rated} of ${all.length} ${all.length === 1 ? "company has" : "companies have"} a research rating. The rest show a price reading only, because too little filings text and financial data is loaded for them. That is a gap in the data, not a verdict on the company.`);
+  }
+
   const stale = all.filter((s) => s.stale).length;
   const moved = all.filter((s) => s.chg_1d_pct !== null).length;
   const one1 = all.length === 1;
@@ -287,6 +292,8 @@ export function companyProfile(s: StockItem, all: StockItem[]): string[] {
   if (sh !== null) out.push(sh < v - 15 ? `Its short-term score (${whole(sh)}) is well below its long-term score, so recent price action is weaker than the longer trend.`
     : sh > v + 15 ? `Its short-term score (${whole(sh)}) is well above its long-term score, so recent price action is stronger than the longer trend.`
     : `Its short-term score (${whole(sh)}) is close to its long-term score, so recent and longer-run price action agree.`);
+  if (!s.rating) out.push("It has a price reading only and is not yet researched, so there is no research rating.");
+  else if (s.rating === "insufficient evidence") out.push("Its label is insufficient evidence: too little filings text or financial data is loaded to rate it. That is a gap in the data, not a verdict on the company.");
   const latest = latestDate(all);
   if (latest && s.as_of && dayNum(latest) - dayNum(s.as_of) > 0) out.push(`Its price is ${dayNum(latest) - dayNum(s.as_of)} days older than the latest price date in the data (${dayText(latest)}), so treat this reading with care.`);
   else if (s.stale) out.push("Its latest price is older than the other companies', so treat today's reading with care.");

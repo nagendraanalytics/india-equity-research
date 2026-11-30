@@ -145,3 +145,25 @@ describe("price position up to the latest close", () => {
     expect(t).toContain("Latest price date in the data: 27 Nov 2026; 2 of 3 companies are current to it.");
   });
 });
+
+describe("research coverage", () => {
+  it("says a company with no research view has a price reading only", () => {
+    const t = companyProfile(ITEMS.find((s) => s.name === "C2 Ltd")!, ITEMS).join(" ");
+    expect(t).toContain("price reading only");
+    expect(t).toContain("not yet researched");
+  });
+
+  it("explains that insufficient evidence means too little research, not a weak company", () => {
+    const x = co("X Ltd", "Software", "Mid", 80, 80, "insufficient evidence");
+    expect(companyProfile(x, [...ITEMS, x]).join(" ")).toContain("not a verdict on the company");
+  });
+
+  it("stands-out counts how many companies have a research view", () => {
+    expect(words("stands-out")).toContain("9 of 10 companies have a research rating");
+  });
+
+  it("has no trading words in the new text", () => {
+    const x = co("X Ltd", "Software", "Mid", 80, 80, "insufficient evidence");
+    expect(tradingWords(companyProfile(x, [...ITEMS, x]).join(" "))).toEqual([]);
+  });
+});

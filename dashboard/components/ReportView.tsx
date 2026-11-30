@@ -31,7 +31,7 @@ function CompanyRow({ s, all }: { s: StockItem; all: StockItem[] }) {
   const [open, setOpen] = useState(false);
   return (
     <details className="rp-co" onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>
-      <summary>{s.name}<span>{s.price_long_score === null ? "no score" : `score ${Math.round(s.price_long_score)}`}{s.rating ? ` · ${s.rating}` : ""}</span></summary>
+      <summary>{s.name}<span>{s.price_long_score === null ? "no score" : `score ${Math.round(s.price_long_score)}`}{s.rating ? ` · ${s.rating}` : " · price only"}</span></summary>
       {open ? (
         <div className="rp-co-body">
           {companyProfile(s, all).map((p, i) => <p key={i}>{p}</p>)}
