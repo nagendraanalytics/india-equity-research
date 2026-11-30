@@ -243,7 +243,7 @@ def _bse_filings(args, factory, *, client=None, now_fn=None) -> int:
     with factory() as s:
         results = bse_filings.update_filings(s, client or bse_filings.BseClient(), local_dir, now=now_fn(), symbols=symbols)
     for r in results:
-        tail = r["error"] or f"{r['files']} new file(s)"
+        tail = f"{r['files']} new file(s); {r['error']}" if r["error"] and r["files"] else (r["error"] or f"{r['files']} new file(s)")
         print(f"{r['symbol']:<12} {r['isin'] or '-':<13} {r['status']:<9} {tail}")
     return 1 if any(r["status"] in ("blocked", "error") for r in results) else 0
 

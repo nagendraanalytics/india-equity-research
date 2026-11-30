@@ -33,7 +33,9 @@ YEARS = 2
 UA = "Mozilla/5.0"     # the plain header that BSE answered 200 to from the server (a full browser string drew a 403)
 SCRIP_LIST_URL = "https://api.bseindia.com/BseIndiaAPI/api/ListofScripData/w"
 MONTHS = {m.lower(): i for i, m in enumerate(calendar.month_name) if m}
-ENDED = re.compile(r"ended\s+(?:on\s+)?([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})", re.I)
+ENDED = re.compile(r"ended\s+(?:on\s+)?([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})", re.I)                    # ended September 30, 2026
+ENDED_DAY_FIRST = re.compile(r"ended\s+(?:on\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+),?\s+(\d{4})", re.I)  # ended 30Th September, 2026
+QUARTER_LABEL = re.compile(r"\bQ([1-4])\s*FY\s*(\d{2,4})(?:\s*-\s*(\d{2,4}))?", re.I)                         # Q1 FY 2026-27, Q3 FY26
 NAME_OK = re.compile(r"[A-Za-z0-9._-]+\.pdf", re.I)
 
 
@@ -54,14 +56,23 @@ def host_allowed(url: str) -> bool:
 
 
 def period_from_subject(text: str) -> str | None:
-    m = ENDED.search(text or "")
-    if not m or m.group(1).lower() not in MONTHS:
-        return None
-    try:
-        d = date(int(m.group(3)), MONTHS[m.group(1).lower()], int(m.group(2)))
-    except ValueError:
-        return None
-    return quarter_label(d)
+    text = text or ""
+    m = ENDED.search(text)
+    if m:
+        month, day, year = m.group(1), m.group(2), m.group(3)
+    else:
+        m = ENDED_DAY_FIRST.search(text)
+        month, day, year = (m.group(2), m.group(1), m.group(3)) if m else (None, None, None)
+    if month and month.lower() in MONTHS:
+        try:
+            return quarter_label(date(int(year), MONTHS[month.lower()], int(day)))
+        except ValueError:
+            return None
+    q = QUARTER_LABEL.search(text)
+    if q:
+        end_year = (q.group(3) or q.group(2))[-2:]      # "2026-27" -> 27, "FY26" -> 26, "FY 2027" -> 27
+        return f"Q{q.group(1)}FY{end_year}"
+    return None
 
 
 def _published(row: dict) -> date | None:
@@ -190,6 +201,8 @@ def _one(client: BseClient, scrip: str, isin: str, local_dir: str, now: datetime
         _save(folder, filing_name("results", it["period"], it["published"]), body)
         written += 1
     rec["files"] = written
+    if skipped and written:
+        rec["error"] = f"{skipped} attachment(s) not downloadable (too large or not a PDF)"
     if written:
         rec["status"] = "written"
     elif existing:

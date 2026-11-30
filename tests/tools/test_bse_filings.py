@@ -161,3 +161,27 @@ def test_cookies_set_by_bse_are_never_sent_back():
     c = bf.BseClient(transport=httpx.MockTransport(handler), min_gap=0, sleep=lambda s: None)
     for _ in range(3):
         assert c.list_results("532540", date(2026, 6, 4), date(2026, 11, 30)) == []
+
+
+def test_period_reads_day_first_ordinal_dates_and_quarter_labels():
+    assert bf.period_from_subject("Financial Results For The Quarter And Half Year Ended 30Th September, 2026.") == "Q2FY27"
+    assert bf.period_from_subject("Financial Results For Quarter Ended 30Th June, 2026") == "Q1FY27"
+    assert bf.period_from_subject("Unaudited Results For The Quarter And Six Months Ended 30 September 2026") == "Q2FY27"
+    assert bf.period_from_subject("Quarter Results For Q1 FY 2026-27") == "Q1FY27"
+    assert bf.period_from_subject("Results for Q3 FY26") == "Q3FY26"
+    assert bf.period_from_subject("Results for Q4 FY 2025-26") == "Q4FY26"
+    assert bf.period_from_subject("Intimation of board meeting") is None
+
+
+def test_a_skipped_attachment_is_reported_even_when_others_were_written(tmp_path):
+    listing = [row(att="ok.pdf"), row(head="Financial Results for the quarter ended June 30, 2026", att="bad.pdf",
+                                      dt="2026-07-09T10:00:00")]
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.host == "api.bseindia.com":
+            return httpx.Response(200, json={"Table": listing if req.url.params.get("pageno") == "1" else []})
+        return httpx.Response(200, content=PDF if req.url.path.endswith("ok.pdf") else b"<html>no</html>")
+    c = bf.BseClient(transport=httpx.MockTransport(handler), min_gap=0, sleep=lambda s: None)
+    res = bf.update_filings_for({"532540": "INE467B01029"}, c, str(tmp_path), now=NOW)
+    assert res[0]["status"] == "written" and res[0]["files"] == 1
+    assert "1" in res[0]["error"] and "not downloadable" in res[0]["error"]
