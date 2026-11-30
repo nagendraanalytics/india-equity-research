@@ -1,0 +1,10 @@
+nse_code,relation,related_name,ownership_pct,note,source_url
+HINDUNILVR,parent,Unilever PLC,,Promoter group; check holding % in the latest shareholding pattern,
+NESTLEIND,parent,Nestle S.A.,,Promoter group; check holding % in the latest shareholding pattern,
+COLPAL,parent,Colgate-Palmolive Company,,Promoter group; check holding % in the latest shareholding pattern,
+GILLETTE,parent,Procter & Gamble,,Promoter group; check holding % in the latest shareholding pattern,
+PGHH,parent,Procter & Gamble,,Promoter group; check holding % in the latest shareholding pattern,
+ABBOTINDIA,parent,Abbott Laboratories,,Promoter group; check holding % in the latest shareholding pattern,
+PFIZER,parent,Pfizer Inc,,Promoter group; check holding % in the latest shareholding pattern,
+SANOFI,parent,Sanofi,,Promoter group; check holding % in the latest shareholding pattern,
+OFSS,parent,Oracle Corporation,,Promoter group; check holding % in the latest shareholding pattern,

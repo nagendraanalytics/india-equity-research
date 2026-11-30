@@ -346,6 +346,15 @@ def _parser() -> argparse.ArgumentParser:
     tpf = sub.add_parser("tapetide-financials", help="load quarterly results, ratios and shareholding from the Tapetide API as Facts")
     tpf.add_argument("--symbols", default=None, help="comma-separated NSE symbols (default: every company with an NSE code)")
     sub.add_parser("derive-facts", help="work out operating margin, revenue growth and debt/equity from facts already saved (no model calls)")
+    cl = sub.add_parser("corporate-links", help="load parent/subsidiary ties from a CSV (nse_code,relation,related_name,ownership_pct,note,source_url)")
+    cl.add_argument("csv", help="path to the CSV file")
+    cs = sub.add_parser("corporate-status", help="mark a company merged, delisted, suspended or active, and record why")
+    cs.add_argument("isin"); cs.add_argument("status", choices=("active", "merged", "delisted", "suspended"))
+    cs.add_argument("--note", default=None, help="what happened, e.g. 'Merged into HDFC Bank on 2023-07-01'")
+    ce = sub.add_parser("corporate-event", help="record a merger, offer or similar event for a company")
+    ce.add_argument("isin"); ce.add_argument("kind"); ce.add_argument("title")
+    ce.add_argument("--status", default="pending", choices=("pending", "completed", "withdrawn"))
+    ce.add_argument("--date", default=None, help="YYYY-MM-DD"); ce.add_argument("--url", default=None)
     pt = sub.add_parser("purge-tier3", help="delete Facts from Tier 3 sources (dry run unless --apply)")
     pt.add_argument("--apply", action="store_true", help="really delete (default: dry run)")
     return p
@@ -442,6 +451,26 @@ def main(argv: list[str] | None = None, *, session_factory: Callable[[], Session
             r = derive_all(s)
             s.commit()
         print(f"derived {r['added']} new facts across {r['companies']} companies")
+    elif args.command == "corporate-links":
+        from ier import corporate
+        with factory() as s:
+            r = corporate.load_links_csv(s, args.csv)
+            s.commit()
+        print(f"links added: {r['added']}; companies not found: {r['unknown_company']}")
+    elif args.command == "corporate-status":
+        from ier import corporate
+        with factory() as s:
+            corporate.set_status(s, args.isin, args.status, args.note)
+            s.commit()
+        print(f"{args.isin}: status is now {args.status}")
+    elif args.command == "corporate-event":
+        from datetime import date as _date
+        from ier import corporate
+        with factory() as s:
+            corporate.add_event(s, args.isin, kind=args.kind, title=args.title, status=args.status,
+                                event_date=_date.fromisoformat(args.date) if args.date else None, source_url=args.url)
+            s.commit()
+        print(f"{args.isin}: recorded {args.kind} ({args.status})")
     elif args.command == "purge-tier3":
         from ier.agents.fundamentals import purge_tier3_facts
         with factory() as s:

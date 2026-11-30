@@ -109,3 +109,28 @@ describe("what moves this score", () => {
     expect(screen.queryByTestId("drivers")).not.toBeInTheDocument();
   });
 });
+
+describe("group and corporate actions", () => {
+  const CORP = { isin: "INE000A01011", status: "merged",
+    links: [{ relation: "parent", related_name: "Globex Inc", ownership_pct: 75, note: null, source_url: null }],
+    events: [{ kind: "open_offer", status: "pending", title: "Open offer by Globex", event_date: "2026-12-05", source_url: null }] };
+
+  it("shows a closed-company banner, the foreign parent and pending events", async () => {
+    installFetch({ ...routes(), "GET /stocks/INE000A01011/corporate": CORP });
+    render(<StockView isin="INE000A01011" />);
+    const panel = await screen.findByTestId("corporate");
+    expect(within(panel).getByTestId("corp-status")).toHaveTextContent(/merged/i);
+    expect(within(panel).getByTestId("corp-link")).toHaveTextContent("Globex Inc");
+    expect(within(panel).getByTestId("corp-link")).toHaveTextContent("75%");
+    const ev = within(panel).getByTestId("corp-event");
+    expect(ev).toHaveTextContent("Open offer by Globex");
+    expect(ev).toHaveTextContent(/pending/i);
+  });
+
+  it("is hidden for an active company with no group ties or events", async () => {
+    installFetch({ ...routes(), "GET /stocks/INE000A01011/corporate": { ...CORP, status: "active", links: [], events: [] } });
+    render(<StockView isin="INE000A01011" />);
+    await screen.findByTestId("verdict");
+    expect(screen.queryByTestId("corporate")).not.toBeInTheDocument();
+  });
+});

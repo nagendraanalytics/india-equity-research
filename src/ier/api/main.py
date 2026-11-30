@@ -39,7 +39,7 @@ from anyio import to_thread
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from sqlalchemy import func, select, text
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
@@ -53,7 +53,7 @@ from ier import digest as D
 from ier.api import auth as A
 from ier.api import schemas as S
 from ier.tools.exchange_filings import load_config as load_filings_config
-from ier.db.models import (Agent, AgentEvent, AlgoScore, Chunk, EvidenceLink, Fact, Instrument, Job, RunLog,
+from ier.db.models import (CorporateEvent, CorporateLink, Agent, AgentEvent, AlgoScore, Chunk, EvidenceLink, Fact, Instrument, Job, RunLog,
                            Scorecard, SeriesPoint, Signal, Source, User, AuthToken, WatchlistItem)
 from ier.runtime.events import AgentNode, tree
 from ier.runtime.queue import QUEUED, tier_names, tier_number
@@ -578,7 +578,7 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
     # stocks / sectors / signals ----------------------------------------------------------
     @app.get("/stocks", response_model=S.StocksOut)
     def stocks(sector: str | None = None, industry: str | None = None, cap: str | None = None,
-               sort: str = Query("name"), s: Session = Depends(db)):
+               sort: str = Query("name"), include_closed: bool = False, s: Session = Depends(db)):
         if cap is not None and cap not in CAP_FILTERS:
             raise HTTPException(422, f"unknown cap {cap!r}; expected one of {list(CAP_FILTERS)}")
         desc = sort.startswith("-")
@@ -587,6 +587,8 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
             raise HTTPException(422, f"unknown sort key {key!r}; expected one of {list(SORT_KEYS)} "
                                      "(prefix '-' for descending)")
         q, sc = stock_rows(s, sector, industry, cap)
+        if not include_closed:      # merged, delisted and suspended companies keep their own page only
+            q = q.where(or_(Instrument.status == "active", Instrument.status.is_(None)))
         col = {"price_long_score": None, "price_short_score": None, "chg_1d_pct": Instrument.chg_1d_pct,
                "chg_1m_pct": Instrument.chg_1m_pct, "name": Instrument.name, "sector": Instrument.sector,
                "industry": Instrument.industry, "long_term_score": sc.c.long_term_score,
@@ -742,6 +744,18 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
             sig = signal_out(r, conf)
         return {**stock_item(r), "agent_id": agent_id, "sub_scores": r.sub_scores,
                 "benefits": r.benefits, "risks": r.risks, "red_flags": r.red_flags, "signal": sig}
+
+    @app.get("/stocks/{isin}/corporate", response_model=S.CorporateOut)
+    def stock_corporate(isin: str, s: Session = Depends(db)):
+        """Foreign parent and other group ties, corporate events (mergers, offers) and listing status."""
+        inst = s.scalar(select(Instrument).where(Instrument.isin == isin))
+        if inst is None:
+            raise HTTPException(404, f"unknown ISIN {isin!r}")
+        links = s.scalars(select(CorporateLink).where(CorporateLink.instrument_id == inst.id)
+                          .order_by(CorporateLink.relation, CorporateLink.related_name)).all()
+        events = s.scalars(select(CorporateEvent).where(CorporateEvent.instrument_id == inst.id)
+                           .order_by(CorporateEvent.event_date.desc().nulls_last(), CorporateEvent.id.desc())).all()
+        return {"isin": isin, "status": inst.status, "links": links, "events": events}
 
     @app.get("/stocks/{isin}/drivers", response_model=S.DriversOut)
     def stock_drivers(isin: str, s: Session = Depends(db)):

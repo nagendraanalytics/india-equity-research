@@ -160,3 +160,9 @@ export interface DriversResponse {
   changes: null | { run_date: string; previous_run_date: string; long_delta: number | null; short_delta: number | null;
     sub_scores: Array<{ name: string; previous: number; current: number; delta: number }> };
 }
+
+export interface CorporateResponse {
+  isin: string; status: string;
+  links: Array<{ relation: string; related_name: string; ownership_pct: number | null; note: string | null; source_url: string | null }>;
+  events: Array<{ kind: string; status: string; title: string; event_date: string | null; source_url: string | null }>;
+}

@@ -449,3 +449,4 @@ a.wl-follow { text-decoration:none; display:inline-block; }
 /* Company page: what moves this score */
 .drv { margin-top:16px; } .drv h3 { margin:0 0 4px; } .drv table { width:100%; } .drv td, .drv th { padding:7px 10px; vertical-align:middle; text-align:left; }
 .drv .num { font-variant-numeric:tabular-nums; font-family:var(--mono); } .drv-up b { color:#2bf0a0; } .drv-down b { color:#ff5c7a; }
+.corp { margin-top:16px; } .corp h3 { margin:0 0 6px; } .corp-list { margin:6px 0; padding-left:18px; line-height:1.6; } .corp-closed { color:var(--warn); font-weight:600; }

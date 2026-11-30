@@ -12,6 +12,7 @@ import { Help } from "./board";
 import { Sparkline, ScoreCell } from "./charts";
 import type { HistoryResponse, StockDetail, WatchlistResponse } from "../lib/types";
 import { AlgoCard } from "./AlgoCard";
+import { CorporatePanel } from "./CorporatePanel";
 import { DriversPanel } from "./DriversPanel";
 import { Freshness } from "./Freshness";
 import { ErrorBox, Loading, RatingBadge, Value, fmt } from "./ui";
@@ -110,6 +111,7 @@ export function StockView({ isin }: { isin: string }) {
         ) : null}
       </div>
 
+      <CorporatePanel isin={isin} />
       <DriversPanel isin={isin} />
 
       <details className="evidence-box">

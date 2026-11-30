@@ -318,6 +318,29 @@ class HistoryOut(_ListMeta):
     label: str = SIGNAL_LABEL
 
 
+class CorporateLinkOut(BaseModel):
+    relation: str
+    related_name: str
+    ownership_pct: float | None
+    note: str | None
+    source_url: str | None
+
+
+class CorporateEventOut(BaseModel):
+    kind: str
+    status: str
+    title: str
+    event_date: date | None
+    source_url: str | None
+
+
+class CorporateOut(BaseModel):
+    isin: str
+    status: str
+    links: list[CorporateLinkOut]
+    events: list[CorporateEventOut]
+
+
 class Driver(BaseModel):
     metric: str
     sub_score: str

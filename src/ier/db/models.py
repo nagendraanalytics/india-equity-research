@@ -61,6 +61,36 @@ class Instrument(Base):
     chg_1m_pct: Mapped[float | None] = mapped_column(Float)
 
 
+class CorporateLink(Base):
+    """A tie between a listed company and another company: its foreign parent, a subsidiary, an associate."""
+    __tablename__ = "corporate_links"
+    __table_args__ = (UniqueConstraint("instrument_id", "relation", "related_name", name="uq_corporate_links"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    instrument_id: Mapped[int] = mapped_column(ForeignKey("instruments.id"))
+    relation: Mapped[str] = mapped_column(String(32))
+    related_name: Mapped[str] = mapped_column(String(255))
+    related_isin: Mapped[str | None] = mapped_column(String(12))
+    ownership_pct: Mapped[float | None] = mapped_column(Float)
+    note: Mapped[str | None] = mapped_column(Text)
+    source_url: Mapped[str | None] = mapped_column(Text)
+    created_at = _now()
+
+
+class CorporateEvent(Base):
+    """A merger, demerger, acquisition, open offer, delisting or similar event for one company."""
+    __tablename__ = "corporate_events"
+    __table_args__ = (UniqueConstraint("instrument_id", "kind", "title", "event_date", name="uq_corporate_events"),
+                      Index("ix_corporate_events_instrument", "instrument_id"))
+    id: Mapped[int] = mapped_column(primary_key=True)
+    instrument_id: Mapped[int] = mapped_column(ForeignKey("instruments.id"))
+    kind: Mapped[str] = mapped_column(String(32))
+    status: Mapped[str] = mapped_column(String(16), default="pending", server_default="pending")
+    title: Mapped[str] = mapped_column(Text)
+    event_date: Mapped[date | None] = mapped_column(Date)
+    source_url: Mapped[str | None] = mapped_column(Text)
+    created_at = _now()
+
+
 class Source(Base):
     __tablename__ = "sources"
     __table_args__ = (CheckConstraint("tier BETWEEN 1 AND 3", name="ck_sources_tier"),)

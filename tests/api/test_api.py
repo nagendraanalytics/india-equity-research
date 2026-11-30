@@ -999,3 +999,25 @@ def test_stock_drivers_explain_each_indicator_and_the_change_since_the_last_run(
     assert ch["long_delta"] == -8.0 and ch["short_delta"] == -2.0
     assert ch["sub_scores"] == [{"name": "growth", "previous": 70.0, "current": 40.0, "delta": -30.0}]
     assert client.get("/stocks/INE0000NOPE0/drivers").status_code == 404
+
+
+def test_corporate_endpoint_lists_links_events_and_status_and_closed_companies_leave_the_list(client, factory):
+    from ier.db.models import CorporateEvent, CorporateLink
+    w = world(factory)
+
+    def go(s):
+        s.add(CorporateLink(instrument_id=w["a"], relation="parent", related_name="Globex Inc", ownership_pct=75.0))
+        s.add(CorporateEvent(instrument_id=w["a"], kind="open_offer", status="pending", title="Open offer by Globex",
+                             event_date=date(2026, 12, 5)))
+        s.get(Instrument, w["b"]).status = "merged"
+    commit(factory, go)
+    body = client.get(f"/stocks/{w['isin_a']}/corporate").json()
+    assert body["status"] == "active"
+    assert body["links"][0]["related_name"] == "Globex Inc" and body["links"][0]["ownership_pct"] == 75.0
+    assert body["events"][0]["kind"] == "open_offer" and body["events"][0]["status"] == "pending"
+    assert client.get(f"/stocks/{w['isin_b']}/corporate").json()["status"] == "merged"
+    assert client.get("/stocks/INE0000NOPE0/corporate").status_code == 404
+    names = [i["name"] for i in client.get("/stocks").json()["items"]]
+    assert "Beta Ltd" not in names and "Alpha Ltd" in names
+    assert client.get(f"/stocks/{w['isin_b']}").status_code == 200   # its own page still opens
+    assert "Beta Ltd" in [i["name"] for i in client.get("/stocks?include_closed=true").json()["items"]]
