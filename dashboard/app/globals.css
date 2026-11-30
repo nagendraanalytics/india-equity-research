@@ -266,6 +266,7 @@ body { background:radial-gradient(1000px 500px at 85% -10%,rgba(139,108,255,.10)
 /* App shell: fixed sidebar + one-screen content. Page scrolling only happens inside long pages' own area. */
 html, body { height:100%; }
 .shell { display:grid; grid-template-columns:248px minmax(0,1fr); height:100dvh; overflow:hidden; }
+.shell.shell-bare { grid-template-columns:minmax(0,1fr); }
 .shell > main { min-width:0; min-height:0; overflow:auto; padding:16px 20px; scrollbar-width:thin; scrollbar-color:#24324a transparent; }
 .side { display:flex; flex-direction:column; min-height:0; background:linear-gradient(180deg,#080d1c,#060914); border-right:1px solid rgba(120,150,230,.14); padding:18px 12px 12px; }
 .side-top { display:flex; align-items:center; justify-content:space-between; padding:0 8px 14px; }
