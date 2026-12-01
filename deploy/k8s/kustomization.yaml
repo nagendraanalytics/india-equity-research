@@ -10,6 +10,7 @@ resources:
   - nse-prices.yaml
   - nse-filings.yaml
   - bse-events.yaml
+  - bse-shareholding.yaml
   - tapetide-financials.yaml
   - cap-class-load.yaml
   - broad-universe-load.yaml

@@ -1,0 +1,36 @@
+# Reads each company's latest BSE shareholding-pattern filing and stores promoter pledging as a Fact
+# (python -m ier.runtime bse-shareholding). Weekly, Sunday 08:00 IST (02:30 UTC): filings arrive within
+# about three weeks of each quarter end, and a repeat run stores nothing new.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: bse-shareholding
+spec:
+  schedule: "30 2 * * 0"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      template:
+        spec:
+          restartPolicy: Never
+          imagePullSecrets:
+            - name: ghcr-pull
+          securityContext:
+            runAsUser: 65534
+            runAsGroup: 65534
+          containers:
+            - name: bse-shareholding
+              image: ghcr.io/nagendraanalytics/ier-api
+              command: ["python", "-m", "ier.runtime", "bse-shareholding"]
+              env:
+                - name: HOME
+                  value: /tmp
+              envFrom:
+                - secretRef:
+                    name: ier-secrets
+              resources:
+                requests: {memory: 128Mi, cpu: 50m}
+                limits: {memory: 256Mi}

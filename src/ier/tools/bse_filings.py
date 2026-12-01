@@ -23,6 +23,10 @@ from ier.tools.nse_filings import _folder, _save, filing_name, looks_like_pdf, q
 
 LIST_URL = "https://api.bseindia.com/BseIndiaAPI/api/AnnSubCategoryGetData/w"
 FILE_URL = "https://www.bseindia.com/xml-data/corpfiling/AttachLive/{name}"
+SHP_LIST_URL = "https://api.bseindia.com/BseIndiaAPI/api/SHPQNewFormat/w"
+SHP_FILE_URL = "https://www.bseindia.com/XBRLFILES/SHPXBRLDataXML/{name}"
+SHP_FILE_NAME = re.compile(r"[A-Za-z0-9._-]+\.xml")
+MAX_SHP_BYTES = 12 * 1024 * 1024     # the Sep 2026 TCS file is 1.4 MB
 HOSTS = {"api.bseindia.com", "www.bseindia.com"}
 WINDOW_DAYS = 180
 MAX_PAGES = 8
@@ -180,6 +184,28 @@ class BseClient:
             raise BseError("BSE sent something that is not JSON") from None
         rows = body.get("Table", []) if isinstance(body, dict) else body
         return [x for x in rows if isinstance(x, dict)] if isinstance(rows, list) else []
+
+    def shareholding_quarters(self, scrip: str) -> list[dict]:
+        """Every shareholding-pattern filing BSE lists for one scrip, newest first:
+        [{qtrid, qtr: "September 2026", XbrlFile, filing_date_time, ...}]."""
+        r = self._get(SHP_LIST_URL, {"scripcode": scrip})
+        if r.status_code != 200:
+            raise BseError(f"BSE returned HTTP {r.status_code} for the shareholding list")
+        try:
+            body = r.json()
+        except ValueError:
+            raise BseError("BSE sent something that is not JSON") from None
+        rows = body.get("Table") if isinstance(body, dict) else None
+        return [x for x in rows if isinstance(x, dict)] if isinstance(rows, list) else []
+
+    def shareholding_xml(self, name: str) -> str:
+        """The XBRL file of one shareholding-pattern filing, as text."""
+        if not SHP_FILE_NAME.fullmatch(name or ""):
+            raise BseError("unexpected shareholding file name")
+        r = self._get(SHP_FILE_URL.format(name=name))
+        if r.status_code != 200 or len(r.content) > MAX_SHP_BYTES:
+            raise BseError(f"BSE returned HTTP {r.status_code} for the shareholding file")
+        return r.text
 
     def download(self, url: str) -> bytes | None:
         r = self._get(url)

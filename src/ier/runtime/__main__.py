@@ -262,6 +262,21 @@ def _bse_events(args, factory, *, client=None, now_fn=None) -> int:
     return 1 if res["errors"] else 0
 
 
+def _bse_shareholding(args, factory, *, client=None, now_fn=None) -> int:
+    """`bse-shareholding`: store each company's latest promoter pledging (percent of promoter shares pledged)
+    from BSE's shareholding-pattern filing as a Fact. Read-only towards BSE; safe to repeat."""
+    from ier.tools import bse_filings, bse_shareholding
+    now_fn = now_fn or (lambda: datetime.now(timezone.utc))
+    symbols = [s for s in args.symbols.split(",") if s.strip()] if args.symbols else None
+    with factory() as s:
+        res = bse_shareholding.update_pledging(s, client or bse_filings.BseClient(), now=now_fn(), symbols=symbols)
+        s.commit()
+    print(f"{res['companies']} companies read; {res['facts']} new promoter-pledging facts stored")
+    for e in res["errors"]:
+        print(f"  {e}")
+    return 1 if res["errors"] else 0
+
+
 def _nse_filings(args, factory, *, client=None, now_fn=None) -> int:
     """`nse-filings`: download missing quarterly results and annual reports from NSE into each company's
     folder, once or every --loop minutes. Read-only; prints one line per company and kind."""
@@ -360,6 +375,8 @@ def _parser() -> argparse.ArgumentParser:
     bse_ev = sub.add_parser("bse-events", help="record mergers, offers, acquisitions and delistings from BSE announcements as corporate events")
     bse_ev.add_argument("--symbols", default=None, help="comma-separated NSE symbols (default: every company with a BSE code)")
     bse_ev.add_argument("--days", type=int, default=30, help="how many days back to read (default: 30)")
+    bse_sh = sub.add_parser("bse-shareholding", help="store promoter pledging from BSE shareholding-pattern filings as Facts")
+    bse_sh.add_argument("--symbols", default=None, help="comma-separated NSE symbols (default: every company with a BSE code)")
     tpf = sub.add_parser("tapetide-financials", help="load quarterly results, ratios and shareholding from the Tapetide API as Facts")
     tpf.add_argument("--symbols", default=None, help="comma-separated NSE symbols (default: every company with an NSE code)")
     sub.add_parser("derive-facts", help="work out operating margin, revenue growth and debt/equity from facts already saved (no model calls)")
@@ -508,6 +525,8 @@ def main(argv: list[str] | None = None, *, session_factory: Callable[[], Session
         return _bse_codes(args, factory)
     elif args.command == "bse-events":
         return _bse_events(args, factory)
+    elif args.command == "bse-shareholding":
+        return _bse_shareholding(args, factory)
     elif args.command == "bse-filings":
         return _bse_filings(args, factory)
     elif args.command == "tapetide-financials":
