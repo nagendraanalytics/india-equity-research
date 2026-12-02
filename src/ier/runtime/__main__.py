@@ -341,6 +341,12 @@ def _parser() -> argparse.ArgumentParser:
     bk.add_argument("--min-bars", type=int, default=200, help="price history a company needs before its first scoring date (default: 200)")
     bk.add_argument("--each", action="store_true", help="test every algorithm on its own instead of the combined score")
     bk.add_argument("--min-names", type=int, default=20, help="skip dates with fewer scored companies (default: 20)")
+    ml = sub.add_parser("model-lab", help="Which way of reading past prices judged later moves best? Walk-forward test of several models (no LLM, read-only)")
+    ml.add_argument("--local-dir", default=None, help="folder holding <ISIN>/prices__nse__*.csv (default: config local_dir)")
+    ml.add_argument("--horizon", type=int, default=21, help="trading days ahead to judge (default: 21)")
+    ml.add_argument("--step", type=int, default=5, help="trading days between rows used for training (default: 5)")
+    ml.add_argument("--test-step", type=int, default=10, help="trading days between test dates (default: 10)")
+    ml.add_argument("--with-score", action="store_true", help="also test our existing price-based short-term score (slower)")
     sub.add_parser("send-digest", help="WhatsApp each opted-in person what changed on their watchlist (once a day)")
     se = sub.add_parser("send-email-digest", help="email each opted-in person their watchlist summary (morning or evening)")
     se.add_argument("--slot", choices=("morning", "evening"), required=True)
@@ -500,6 +506,30 @@ def main(argv: list[str] | None = None, *, session_factory: Callable[[], Session
         res = bt.backtest(bars, horizons=horizons, step=args.step, n_buckets=args.buckets,
                           min_bars=args.min_bars, min_names=args.min_names, which=args.which, index_bars=index)
         print(bt.format_report(res, step=args.step))
+    elif args.command == "model-lab":
+        from ier.algos import model_lab as ml
+        from ier.algos.series import load_price_bars
+        from ier.db.models import Instrument
+        from ier.tools import exchange_filings
+        local_dir = args.local_dir or exchange_filings.load_config().get("local_dir")
+        if not local_dir:
+            sys.exit("error: pass --local-dir or set local_dir in src/ier/tools/config/exchange_filings.yaml")
+        bars = {}
+        with factory() as s:
+            for inst in s.scalars(select(Instrument).order_by(Instrument.id)).all():
+                b, _ = load_price_bars(inst.isin, local_dir)
+                if b:
+                    bars[inst.isin] = b
+        if not bars:
+            sys.exit("error: no price files found")
+        depth = sorted(len(v) for v in bars.values())
+        print(f"{len(bars)} companies with prices; history {depth[0]} to {depth[-1]} trading days (median {depth[len(depth) // 2]})")
+        score_fn = None
+        if args.with_score:
+            from ier.algos.backtest import default_score_fn
+            score_fn = default_score_fn(which="short")
+        res = ml.run_lab(bars, horizon=args.horizon, step=args.step, test_step=args.test_step, score_fn=score_fn)
+        print(ml.format_report(res, horizon=args.horizon, test_step=args.test_step, coverage=ml.range_coverage(bars)))
     elif args.command == "send-digest":
         from ier import digest
         send = digest.sender_from_env()

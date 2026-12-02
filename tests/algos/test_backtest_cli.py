@@ -30,3 +30,16 @@ def test_each_flag_prints_one_block_per_algorithm_with_a_verdict_and_the_chance_
     assert "Each algorithm on its own" in out and "by chance" in out
     assert out.count("21d:") >= 5                           # several algorithms reported
     assert any(v in out for v in ("no clear edge", "points the right way", "points the wrong way", "too few dates", "no scores"))
+
+
+def test_model_lab_prints_the_table_the_month_view_and_the_range_check(session, tmp_path, capsys):
+    for k in range(20):
+        isin = f"INE{k:03d}B01010"
+        session.add(Instrument(isin=isin, nse_code=f"M{k}", name=f"Mo {k}"))
+        _write_prices(tmp_path, isin, 100 + k, n=520)
+    session.flush()
+    rc = main(["model-lab", "--local-dir", str(tmp_path), "--test-step", "10"], session_factory=lambda: session)
+    out = capsys.readouterr().out
+    assert rc == 0
+    for word in ("momentum", "ridge", "boosted", "Month by month for the top-ranked model", "Forecast page ranges", "How to read this"):
+        assert word in out
