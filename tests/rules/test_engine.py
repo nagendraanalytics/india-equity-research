@@ -219,12 +219,12 @@ def test_sector_tailwind_rule_is_placeholder_long_horizon():
 
 # --- F1: the latest fact is chosen by reporting period, never by insertion order ----------
 
-def _fact(session, inst, metric, value, period, tier=1, period_end=None):
-    src = Source(url=f"http://example.test/{metric}/{period}/{tier}", type="filing", tier=tier)
+def _fact(session, inst, metric, value, period, tier=1, period_end=None, conflict=False):
+    src = Source(url=f"http://example.test/{metric}/{period}/{tier}/{value}", type="filing", tier=tier)
     session.add(src)
     session.flush()
     session.add(Fact(instrument_id=inst.id, source_id=src.id, metric=metric, value=value,
-                     period=period, period_end=period_end))
+                     period=period, period_end=period_end, conflict=conflict))
     session.flush()
 
 
@@ -342,3 +342,22 @@ def test_two_indicators_make_a_horizon_score(session, tmp_path):
     add_facts(session, inst, {"a": 20.0, "b": 5.0})
     res = evaluate(inst.id, write_rules(tmp_path, TWO), session)
     assert res.long_term is not None and res.short_term is None
+
+
+# --- facts whose sources disagree are left out, like the algorithm store does ------------
+
+def test_conflicting_latest_figures_are_ignored_in_favour_of_the_last_agreed_period(session):
+    inst = make_instrument(session)
+    _fact(session, inst, "operating_margin", 30.0, "FY2025")
+    _fact(session, inst, "operating_margin", 66.0, "Q2FY27", conflict=True)
+    _fact(session, inst, "operating_margin", 26.0, "Q2FY27", conflict=True)
+    from ier.rules.engine import _latest
+    assert _latest(session, inst.id, "operating_margin") == 30.0
+
+
+def test_metric_with_only_conflicting_figures_is_missing(session):
+    inst = make_instrument(session)
+    _fact(session, inst, "operating_margin", 66.0, "Q2FY27", conflict=True)
+    _fact(session, inst, "operating_margin", 26.0, "Q2FY27", conflict=True)
+    from ier.rules.engine import _latest
+    assert _latest(session, inst.id, "operating_margin") is None

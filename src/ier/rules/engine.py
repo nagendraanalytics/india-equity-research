@@ -89,13 +89,14 @@ def _latest(session: Session, instrument_id: int, metric: str,
     periods (a results table lists prior-year comparatives next to the current year). Facts
     whose period cannot be dated are ignored: if only such facts exist the metric is missing
     and its name is added to `undated` (when given) so the caller can say so.
-    Only facts from Tier 1/2 sources count (MAX_TIER); others are invisible here.
+    Only facts from Tier 1/2 sources count (MAX_TIER); others are invisible here. Facts flagged
+    `conflict` (sources disagree on the figure) are left out, as in the algorithm store.
     """
     rows = session.execute(
         select(Fact.value, Fact.period, Fact.period_end, Fact.created_at, Fact.id)
         .join(Source, Source.id == Fact.source_id)
         .where(Fact.instrument_id == instrument_id, Fact.metric == metric,
-               Source.tier.is_not(None), Source.tier <= MAX_TIER)
+               Source.tier.is_not(None), Source.tier <= MAX_TIER, Fact.conflict.is_(False))
     ).all()
     dated = [(r.period_end or parse_period_end(r.period), r) for r in rows]
     dated = [(end, r) for end, r in dated if end is not None]
