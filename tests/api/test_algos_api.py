@@ -63,7 +63,8 @@ def test_stock_algos(client, factory):
     _seed(factory)
     b = client.get(f"/stocks/{ISIN}/algos").json()
     assert b["isin"] == ISIN and b["as_of"] == (TODAY - timedelta(days=1)).isoformat()
-    assert b["composite"]["long"] == 60.0 and b["composite"]["short"] == 70.0
+    # mom_3m has weight 0 and mom_12m_skip_1m weight 2 in config/algos.yaml: (40 + 2*80) / 3
+    assert b["composite"]["long"] == 66.67 and b["composite"]["short"] is None
     assert b["rules"] == {"long": 61.0, "short": 55.0}
     assert b["with_algorithms"] == {"long": 61.0, "short": 55.0, "weight": 0.0}
     by = {i["algo_id"]: i for i in b["items"]}
@@ -131,7 +132,7 @@ def test_sector_algos(client, factory):
     b = client.get("/sectors/Information Technology/algos").json()
     assert {i["isin"] for i in b["items"]} == {ISIN, "INE002A01018"}
     it = b["items"][0]
-    assert it["composite"]["long"] == 60.0 and "momentum" in it["family_scores"]
+    assert it["composite"]["long"] == 66.67 and "momentum" in it["family_scores"]
     assert client.get("/sectors/Nonexistent/algos").json()["items"] == []
 
 

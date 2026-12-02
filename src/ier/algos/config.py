@@ -28,6 +28,13 @@ def load_algo_config(path: Path | None = None) -> dict:
     cfg.setdefault("max_stale_days", 10)
     cfg.setdefault("enabled_families", None)
     cfg.setdefault("sector_index", {})
+    cw = raw.get("composite_weights") or {}
+    if not isinstance(cw, dict):
+        raise ValueError("composite_weights must be a mapping of algorithm id to weight")
+    for k, v in cw.items():
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0:
+            raise ValueError(f"composite_weights[{k!r}] must be a number >= 0, got {v!r}")
+    cfg["composite_weights"] = {str(k): float(v) for k, v in cw.items()}
     cfg.setdefault("algos", {})
     return cfg
 

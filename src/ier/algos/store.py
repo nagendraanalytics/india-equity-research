@@ -44,7 +44,8 @@ def latest_composite(session: Session, instrument_id: int, cfg: dict) -> Composi
     load_all()
     enabled = cfg.get("enabled_families")
     algos = [a for a in all_algorithms() if not enabled or a.family in enabled]
-    return compute_composite({k: AlgoResult(v.score, v.value, v.reason) for k, v in rows.items()}, algos)
+    return compute_composite({k: AlgoResult(v.score, v.value, v.reason) for k, v in rows.items()}, algos,
+                             cfg.get("composite_weights"))
 
 
 def peer_momentum(session: Session, macro_sector: str) -> dict[str, float]:
@@ -71,4 +72,4 @@ def latest_composites(session: Session, cfg: dict) -> dict[int, Composite]:
     load_all()
     enabled = cfg.get("enabled_families")
     algos = [a for a in all_algorithms() if not enabled or a.family in enabled]
-    return {i: compute_composite(res, algos) for i, res in by_inst.items()}
+    return {i: compute_composite(res, algos, cfg.get("composite_weights")) for i, res in by_inst.items()}

@@ -10,3 +10,23 @@ sector_index:            # macro sector -> index series id (display series in co
   Energy: nifty_oil_gas
   Commodities: nifty_commodities
 algos: {}                # per-algorithm {worst, best} bands, added with each algorithm (PLACEHOLDER, uncalibrated)
+# Composite weights (default 1; 0 drops the algorithm from the composite, it is still computed and shown).
+# Set from the --each backtest of 2026-12-02 (150 companies, one mostly rising market period, 21d and 63d horizons).
+# 0 = tested at both horizons with no clear edge. Untested ones (no scores yet) keep the default of 1.
+composite_weights:
+  price_vs_sma200: 0
+  ema12_vs_ema26: 0
+  macd_histogram: 0
+  mom_1m: 0
+  mom_3m: 0
+  roc_20: 0
+  rsi14: 0
+  volatility_60d: 0
+  downside_deviation_126d: 0
+  bollinger_position_20: 0
+  zscore_50: 0
+  high52_proximity: 0
+  donchian20_close_breakout: 0
+  obv_trend_50: 0
+  volume_ratio_20d: 0
+  mom_12m_skip_1m: 2   # strongest: IC +0.12, top bucket beat bottom on 90% of dates at 63 days

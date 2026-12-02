@@ -1,4 +1,4 @@
-"""Combine per-algorithm scores into long and short composites (equal weights; PLACEHOLDER)."""
+"""Combine per-algorithm scores into long and short composites (weights from config; default equal; PLACEHOLDER)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -23,11 +23,19 @@ def _mean(xs: list[float]) -> float | None:
     return round(sum(xs) / len(xs), 2) if xs else None
 
 
-def compute_composite(results: dict[str, AlgoResult], algos: list[Algorithm]) -> Composite:
-    live = [a for a in algos if a.family != PENDING_FAMILY]
+def _wmean(pairs: list[tuple[float, float]]) -> float | None:
+    total = sum(w for _, w in pairs)
+    return round(sum(s * w for s, w in pairs) / total, 2) if total > 0 else None
+
+
+def compute_composite(results: dict[str, AlgoResult], algos: list[Algorithm],
+                      weights: dict[str, float] | None = None) -> Composite:
+    """Weighted mean per horizon. `weights` maps algorithm id to weight (default 1; 0 drops it entirely)."""
+    w = weights or {}
+    live = [a for a in algos if a.family != PENDING_FAMILY and w.get(a.id, 1.0) > 0]
     scored = [(a, results[a.id].score) for a in live if a.id in results and results[a.id].score is not None]
-    long_ = _mean([s for a, s in scored if a.horizon == "long"])
-    short = _mean([s for a, s in scored if a.horizon == "short"])
+    long_ = _wmean([(s, w.get(a.id, 1.0)) for a, s in scored if a.horizon == "long"])
+    short = _wmean([(s, w.get(a.id, 1.0)) for a, s in scored if a.horizon == "short"])
     n_total = len(live)
     agreement = None
     if scored:

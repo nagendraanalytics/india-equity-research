@@ -77,3 +77,23 @@ def test_composite_ignores_pending_phase2():
     algos = [_a("a", "long"), _a("pe", "long", fam="value_quality")]
     c = compute_composite({"a": AlgoResult(50, 0, ""), "pe": AlgoResult(None, None, "needs x")}, algos)
     assert c.n_total == 1 and c.confidence == 1.0
+
+
+def test_composite_weights_drop_and_scale():
+    algos = [_a("a", "long"), _a("b", "long"), _a("c", "long")]
+    res = {"a": AlgoResult(40, 1, ""), "b": AlgoResult(80, 1, ""), "c": AlgoResult(10, 1, "")}
+    c = compute_composite(res, algos, weights={"c": 0, "b": 3})
+    assert c.long == 70.0            # (40*1 + 80*3) / 4; "c" is dropped
+    assert c.n_total == 2 and c.n_available == 2 and c.confidence == 1.0
+
+
+def test_composite_weights_default_to_one_and_none_means_equal():
+    algos = [_a("a", "long"), _a("b", "long")]
+    res = {"a": AlgoResult(40, 1, ""), "b": AlgoResult(80, 1, "")}
+    assert compute_composite(res, algos, weights={}).long == 60
+    assert compute_composite(res, algos).long == 60
+
+
+def test_composite_all_dropped_is_none():
+    c = compute_composite({"a": AlgoResult(40, 1, "")}, [_a("a", "long")], weights={"a": 0})
+    assert c.long is None and c.confidence == 0.0 and c.n_total == 0
