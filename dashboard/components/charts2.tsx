@@ -1,6 +1,8 @@
 "use client";
 // Second chart set: donut, stacked bars, histogram, heatmap, stacked area, columns, horizontal bars,
 // and the fleet grid (one cell per agent, built to stay readable at 2000+ agents).
+import { shortNum, spreadIndices } from "../lib/axis";
+import { HoverStrips } from "./HoverStrips";
 import type { ReactNode } from "react";
 
 export interface Slice { label: string; value: number; color: string }
@@ -91,7 +93,8 @@ export function Histogram({ values, bins = 10, title }: { values: number[]; bins
           );
         })}
         <line x1={P} x2={W - 6} y1={H - P} y2={H - P} className="c-grid" />
-        {[0, 50, 100].map((t) => <text key={t} x={P + (t / 100) * (W - P - 6)} y={H - 6} textAnchor="middle" fontSize="9" className="c-dim">{t}</text>)}
+        {[0, 0.5, 1].map((f) => <text key={f} data-testid="y-tick" x={P - 3} y={H - P - f * (H - P - 14) + 3} textAnchor="end" fontSize="9" className="c-dim">{Math.round(max * f)}</text>)}
+        {[0, 20, 40, 60, 80, 100].map((t) => <text key={t} data-testid="x-tick" x={P + (t / 100) * (W - P - 6)} y={H - 6} textAnchor="middle" fontSize="9" className="c-dim">{t}</text>)}
       </svg>
     </figure>
   );
@@ -160,8 +163,12 @@ export function StackedArea({ series, labels, title }: { series: AreaSeries[]; l
         {[0, 0.5, 1].map((f) => <g key={f}><line x1={P} x2={W - 6} y1={y(max * f)} y2={y(max * f)} className="c-grid" />
           <text x={P - 4} y={y(max * f) + 3} textAnchor="end" fontSize="9" className="c-dim">{Math.round(max * f)}</text></g>)}
         {layers.map(({ s, d }) => <path key={s.key} d={d} fill={s.color} fillOpacity={0.7} stroke={s.color} />)}
-        <text x={P} y={H - 5} fontSize="9" className="c-dim">{labels[0]}</text>
-        <text x={W - 6} y={H - 5} fontSize="9" textAnchor="end" className="c-dim">{labels[n - 1]}</text>
+        <HoverStrips n={n} x={x} top={0} height={H - 20} left={P} right={W - 6}
+                     text={(i) => `${labels[i]}: ${series.map((sr) => `${sr.key} ${sr.values[i]}`).join(", ")}`} />
+        {spreadIndices(n, 5).map((i, k, arr) => (
+          <text key={i} data-testid="x-tick" x={x(i)} y={H - 5} fontSize="9" className="c-dim"
+                textAnchor={k === 0 ? "start" : k === arr.length - 1 ? "end" : "middle"}>{labels[i]}</text>
+        ))}
       </svg>
       <figcaption className="legend">{series.map((s) => <span key={s.key}><i style={{ background: s.color }} />{s.key}</span>)}</figcaption>
     </figure>
@@ -181,13 +188,15 @@ export function Columns({ labels, values, title, color = "var(--accent)", unit =
     <figure className="chart">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title} style={{ maxWidth: W * 1.5 }}>
         <line x1={P} x2={W - 6} y1={H - 20} y2={H - 20} className="c-grid" />
-        <text x={P - 4} y={16} textAnchor="end" fontSize="9" className="c-dim">{max >= 1000 ? `${Math.round(max / 1000)}k` : max}</text>
+        {[0, 0.5, 1].map((f) => <text key={f} data-testid="y-tick" x={P - 4} y={H - 20 - f * (H - 38) + 3} textAnchor="end" fontSize="9" className="c-dim">{shortNum(max * f)}</text>)}
         {values.map((v, i) => {
           const h = (v / max) * (H - 38);
           return <rect key={i} x={P + i * bw + 1} y={H - 20 - h} width={Math.max(1, bw - 2)} height={h} rx={2} fill={color}><title>{`${labels[i]}: ${v}${unit}`}</title></rect>;
         })}
-        <text x={P} y={H - 5} fontSize="9" className="c-dim">{labels[0]}</text>
-        <text x={W - 6} y={H - 5} fontSize="9" textAnchor="end" className="c-dim">{labels[n - 1]}</text>
+        {spreadIndices(n, 5).map((i, k, arr) => (
+          <text key={i} data-testid="x-tick" x={P + i * bw + bw / 2} y={H - 5} fontSize="9" className="c-dim"
+                textAnchor={k === 0 ? "start" : k === arr.length - 1 ? "end" : "middle"}>{labels[i]}</text>
+        ))}
       </svg>
     </figure>
   );

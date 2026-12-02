@@ -1,4 +1,6 @@
 "use client";
+import { spreadIndices } from "../lib/axis";
+import { HoverStrips } from "./HoverStrips";
 import { caseSummary } from "../lib/case";
 import { useApi } from "../lib/useApi";
 import type { DriversResponse, HistoryResponse, PriceReadResponse, StockDetail } from "../lib/types";
@@ -34,8 +36,8 @@ function EffectChart({ drivers }: { drivers: DriversResponse["drivers"] }) {
 }
 
 /** Long- and short-term scores run by run, with the neutral 50 line. */
-function ScoreOverTime({ items }: { items: HistoryResponse["items"] }) {
-  const W = 360, H = 130, L = 28, R = 10, T = 8, B = 22;
+export function ScoreOverTime({ items }: { items: HistoryResponse["items"] }) {
+  const W = 360, H = 140, L = 28, R = 10, T = 8, B = 22;
   const pts = items.filter((p) => p.long_term_score !== null || p.short_term_score !== null);
   const x = (i: number) => (pts.length === 1 ? (L + W - R) / 2 : L + (i / (pts.length - 1)) * (W - L - R));
   const y = (v: number) => T + (1 - Math.min(100, Math.max(0, v)) / 100) * (H - T - B);
@@ -47,12 +49,16 @@ function ScoreOverTime({ items }: { items: HistoryResponse["items"] }) {
   return (
     <figure className="chart">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Score over time, long-term and short-term" style={{ maxWidth: W * 1.5 }}>
-        {[0, 50, 100].map((g) => (<g key={g}><line x1={L} x2={W - R} y1={y(g)} y2={y(g)} className="c-grid" strokeDasharray={g === 50 ? "4 3" : undefined} /><text x={L - 4} y={y(g) + 3} textAnchor="end" fontSize="9" className="c-dim">{g}</text></g>))}
+        {[0, 25, 50, 75, 100].map((g) => (<g key={g}><line x1={L} x2={W - R} y1={y(g)} y2={y(g)} className="c-grid" strokeDasharray={g === 50 ? "4 3" : undefined} /><text data-testid="y-tick" x={L - 4} y={y(g) + 3} textAnchor="end" fontSize="9" className="c-dim">{g}</text></g>))}
         <path d={path((p) => p.long_term_score)} fill="none" stroke="var(--accent)" strokeWidth="2" />
         <path d={path((p) => p.short_term_score)} fill="none" stroke="var(--warn)" strokeWidth="2" strokeDasharray="5 3" />
         {pts.map((p, i) => p.long_term_score === null ? null : <circle key={i} cx={x(i)} cy={y(p.long_term_score)} r={2.5} fill="var(--accent)"><title>{`${p.run_date}: long-term ${p.long_term_score.toFixed(0)}`}</title></circle>)}
-        <text x={L} y={H - 6} fontSize="9" className="c-dim">{pts[0].run_date}</text>
-        <text x={W - R} y={H - 6} textAnchor="end" fontSize="9" className="c-dim">{pts[pts.length - 1].run_date}</text>
+        <HoverStrips n={pts.length} x={x} top={T} height={H - T - B} left={L} right={W - R}
+                     text={(i) => `${pts[i].run_date}: long-term ${pts[i].long_term_score === null ? "n/a" : Math.round(pts[i].long_term_score!)}, short-term ${pts[i].short_term_score === null ? "n/a" : Math.round(pts[i].short_term_score!)}`} />
+        {spreadIndices(pts.length, 5).map((i, k, arr) => (
+          <text key={i} data-testid="x-tick" x={x(i)} y={H - 6} fontSize="9" className="c-dim"
+                textAnchor={k === 0 ? "start" : k === arr.length - 1 ? "end" : "middle"}>{pts[i].run_date}</text>
+        ))}
       </svg>
       <figcaption className="muted">Solid line: long-term. Dashed line: short-term. Dotted line: 50, the neutral point.</figcaption>
     </figure>

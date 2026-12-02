@@ -1,4 +1,6 @@
 "use client";
+import { niceTicks, shortNum, spreadIndices } from "../lib/axis";
+import { HoverStrips } from "./HoverStrips";
 import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
 
@@ -24,7 +26,7 @@ const fmt1 = (v: number | null) => (v === null ? "—" : String(Math.round(v * 1
 /** Smooth area chart of how many companies fall in each 10-point band of the price score. */
 export function AreaChart({ values, title }: { values: number[]; title: string }) {
   const gid = useId().replace(/:/g, "");
-  const W = 640, H = 220, padL = 28, padR = 10, top = 24, bottom = 30;
+  const W = 640, H = 220, padL = 34, padR = 10, top = 24, bottom = 30;
   const max = Math.max(1, ...values);
   const x = (i: number) => padL + (i * (W - padL - padR)) / (values.length - 1);
   const y = (v: number) => top + (1 - v / max) * (H - top - bottom);
@@ -42,7 +44,12 @@ export function AreaChart({ values, title }: { values: number[]; title: string }
         <defs><linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#8b6cff" stopOpacity="0.55" /><stop offset="100%" stopColor="#8b6cff" stopOpacity="0.02" />
         </linearGradient></defs>
-        {[0, 0.5, 1].map((f) => <line key={f} x1={padL} x2={W - padR} y1={top + f * (H - top - bottom)} y2={top + f * (H - top - bottom)} stroke="#1d2a4a" strokeDasharray="4 4" />)}
+        {[0, 0.25, 0.5, 0.75, 1].map((f) => (
+          <g key={f}>
+            <line x1={padL} x2={W - padR} y1={top + f * (H - top - bottom)} y2={top + f * (H - top - bottom)} stroke="#1d2a4a" strokeDasharray="4 4" />
+            <text data-testid="y-tick" x={padL - 4} y={top + f * (H - top - bottom) + 3} textAnchor="end" fontSize="9" fill="#6f82a8">{shortNum(max * (1 - f))}</text>
+          </g>
+        ))}
         <path d={`${d} L${pts[pts.length - 1][0]},${H - bottom} L${pts[0][0]},${H - bottom} Z`} fill={`url(#${gid})`} />
         <path d={d} fill="none" stroke="#a48bff" strokeWidth="2.5" className="sb-glow" />
         {values.map((v, i) => <circle key={i} cx={x(i)} cy={y(v)} r={i === peak ? 5 : 2.5} fill={i === peak ? "#22e1ff" : "#a48bff"}><title>{`${i * 10}-${i * 10 + 10}: ${v} companies`}</title></circle>)}
@@ -78,7 +85,7 @@ export function IndexCard({ cap }: { cap: string }) {
     const line = vals.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
     const change = vals[vals.length - 1] - 100;
     const up = change >= 0;
-    const ticks = [0, Math.floor((vals.length - 1) / 2), vals.length - 1];
+    const ticks = spreadIndices(vals.length, 6);
     return (
       <>
         <p className="sb-index-head"><b data-testid="index-change" className={up ? "sb-up" : "sb-down"}>{pct(change)}</b>
@@ -88,12 +95,14 @@ export function IndexCard({ cap }: { cap: string }) {
             <defs><linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={up ? "#2bf0a0" : "#ff5c7a"} stopOpacity="0.35" /><stop offset="100%" stopColor={up ? "#2bf0a0" : "#ff5c7a"} stopOpacity="0.02" />
             </linearGradient></defs>
-            {[0, 0.5, 1].map((f) => <g key={f}><line x1={padL} x2={W - padR} y1={top + f * (H - top - bottom)} y2={top + f * (H - top - bottom)} stroke="#1d2a4a" strokeDasharray="4 4" />
-              <text x={padL - 6} y={top + f * (H - top - bottom) + 3} textAnchor="end" fontSize="10" fill="#6f82a8">{(hi - f * span).toFixed(0)}</text></g>)}
+            {niceTicks(lo, hi, 5).map((t) => <g key={t}><line x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} stroke="#1d2a4a" strokeDasharray="4 4" />
+              <text data-testid="y-tick" x={padL - 6} y={y(t) + 3} textAnchor="end" fontSize="10" fill="#6f82a8">{shortNum(t)}</text></g>)}
             <path d={`${line} L${x(vals.length - 1)},${H - bottom} L${x(0)},${H - bottom} Z`} fill={`url(#${gid})`} />
             <path d={line} fill="none" stroke={up ? "#2bf0a0" : "#ff5c7a"} strokeWidth="2.2" className="sb-glow" />
             <circle cx={x(vals.length - 1)} cy={y(vals[vals.length - 1])} r="4.5" fill="#22e1ff"><title>{`${pts[pts.length - 1].day}: ${pts[pts.length - 1].value.toFixed(1)}`}</title></circle>
-            {ticks.map((i) => <text key={i} x={x(i)} y={H - 8} textAnchor={i === 0 ? "start" : i === vals.length - 1 ? "end" : "middle"} fontSize="10" fill="#6f82a8">{pts[i].day}</text>)}
+            <HoverStrips n={vals.length} x={x} top={top} height={H - top - bottom} left={padL} right={W - padR}
+                         text={(i) => `${pts[i].day}: ${pts[i].value.toFixed(1)} (${pct((vals[i] / 100 - 1) * 100)} since the start)`} />
+            {ticks.map((i) => <text key={i} data-testid="x-tick" x={x(i)} y={H - 8} textAnchor={i === 0 ? "start" : i === vals.length - 1 ? "end" : "middle"} fontSize="10" fill="#6f82a8">{pts[i].day}</text>)}
           </svg>
         </figure>
         <p className="sb-sub">{res.data.note}</p>

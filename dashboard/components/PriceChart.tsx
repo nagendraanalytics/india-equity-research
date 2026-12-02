@@ -1,3 +1,6 @@
+import { useState } from "react";
+
+import { fullNum, niceTicks, shortNum, spreadIndices } from "../lib/axis";
 import type { ChartPanel, ChartSpec } from "../lib/types";
 
 const W = 720, L = 46, R = 12;
@@ -5,7 +8,6 @@ const HEIGHT: Record<ChartPanel["kind"], number> = { price: 170, line: 120, bars
 const COLOURS = ["var(--accent)", "var(--warn)", "#b4aaff", "var(--hold)"];
 const DASH = "6 4";
 
-const compact = (v: number) => (Math.abs(v) >= 1000 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2));
 
 function pathOf(vals: Array<number | null>, x: (i: number) => number, y: (v: number) => number): string {
   let d = "", pen = false;
@@ -19,6 +21,7 @@ function pathOf(vals: Array<number | null>, x: (i: number) => number, y: (v: num
 
 /** Stacked panels (price/line/bars) sharing one x axis. Pure SVG, no chart library. */
 export function PriceChart({ spec }: { spec: ChartSpec }) {
+  const [hover, setHover] = useState<{ i: number } | null>(null);
   if (spec.panels.length === 0 || spec.dates.length === 0) {
     return <p className="empty">Needs more history: {spec.caption}</p>;
   }
@@ -82,8 +85,12 @@ export function PriceChart({ spec }: { spec: ChartSpec }) {
                 return <path key={s.name} d={pathOf(s.values, x, y)} fill="none" stroke={COLOURS[ci]} strokeWidth={s.style === "line" ? 1.8 : 1.2}
                              {...(s.style === "dashed" ? { strokeDasharray: DASH } : {})} aria-label={s.name} />;
               })}
-              <text x={L - 4} y={y0 + 8} textAnchor="end" fontSize="9" className="c-dim">{compact(hi)}</text>
-              <text x={L - 4} y={y0 + h} textAnchor="end" fontSize="9" className="c-dim">{compact(lo)}</text>
+              {niceTicks(lo, hi, p.kind === "bars" ? 4 : 5).map((t) => (
+                <g key={t}>
+                  <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} className="c-grid" strokeDasharray="2 4" strokeOpacity={0.6} />
+                  <text data-testid="y-tick" x={L - 4} y={y(t) + 3} textAnchor="end" fontSize="9" className="c-dim">{shortNum(t)}</text>
+                </g>
+              ))}
             </g>
           );
         })}
@@ -94,9 +101,31 @@ export function PriceChart({ spec }: { spec: ChartSpec }) {
             <text x={x(m.i)} y={blocks[0].y0 + 9} textAnchor="middle" fontSize="8" className="c-ink">{k + 1}</text>
           </g>
         ))}
-        <text x={L} y={H - 4} fontSize="9" className="c-dim">{spec.dates[0]}</text>
-        <text x={W - R} y={H - 4} textAnchor="end" fontSize="9" className="c-dim">{spec.dates[n - 1]}</text>
+        {spreadIndices(n, 6).map((i, k, arr) => (
+          <text key={i} data-testid="x-tick" x={x(i)} y={H - 4} fontSize="9" className="c-dim"
+                textAnchor={k === 0 ? "start" : k === arr.length - 1 ? "end" : "middle"}>{spec.dates[i]}</text>
+        ))}
+        {hover ? <line x1={x(hover.i)} x2={x(hover.i)} y1={blocks[0].y0} y2={H - 16} stroke="var(--fg)" strokeOpacity={0.5} /> : null}
+        <rect data-testid="chart-hit" x={L} y={blocks[0].y0} width={W - L - R} height={H - 16 - blocks[0].y0} fill="transparent"
+              style={{ touchAction: "pan-y" }}
+              onPointerMove={(e) => {
+                const r = e.currentTarget.getBoundingClientRect();
+                if (!r.width) return;
+                const vx = ((e.clientX - r.left) / r.width) * W;
+                const i = Math.round(((vx - L) / (W - L - R)) * (n - 1));
+                setHover({ i: Math.max(0, Math.min(n - 1, i)) });
+              }}
+              onPointerLeave={() => setHover(null)} />
       </svg>
+      {hover ? (
+        <div className="chart-tip" role="tooltip" style={{ [x(hover.i) > W * 0.6 ? "right" : "left"]: `${x(hover.i) > W * 0.6 ? 100 - (x(hover.i) / W) * 100 + 1 : (x(hover.i) / W) * 100 + 1}%` }}>
+          <b>{spec.dates[hover.i]}</b>
+          {spec.panels.flatMap((p) => p.series.filter((sr) => sr.style !== "band_hi" && sr.style !== "band_lo").map((sr) => {
+            const v = sr.values[hover.i];
+            return <div key={p.title + sr.name}><span>{sr.name}</span> <b>{v === null || v === undefined || !Number.isFinite(v) ? "n/a" : fullNum(v)}</b></div>;
+          }))}
+        </div>
+      ) : null}
       <figcaption>
         {spec.caption}
         {spec.as_of ? <span className="muted"> As of {spec.as_of}.</span> : null}

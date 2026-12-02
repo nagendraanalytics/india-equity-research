@@ -168,6 +168,17 @@ describe("overview market index", () => {
     expect(within(board).getByText("Research view: equal-weighted average.")).toBeTruthy();
   });
 
+  it("labels the index with several values and dates, and a readout for every day", async () => {
+    installFetch({ "GET /stocks": MORE, "GET /sectors": SECTORS, "GET /market/index": INDEX });
+    render(<OverviewView />);
+    const board = await screen.findByTestId("market-board");
+    await within(board).findByRole("img", { name: "Market index" });
+    expect(within(board).getAllByTestId("y-tick").length).toBeGreaterThanOrEqual(4);
+    expect(within(board).getAllByTestId("x-tick").length).toBeGreaterThanOrEqual(5);
+    const first = board.querySelector("[data-testid=hover-strips] title")!.textContent!;
+    expect(first).toMatch(/since the start/);
+  });
+
   it("explains when the index is not built yet", async () => {
     installFetch({ "GET /stocks": MORE, "GET /sectors": SECTORS, "GET /market/index": { cap: "all", series: "x", note: "n", points: [] } });
     render(<OverviewView />);

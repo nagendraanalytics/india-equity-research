@@ -81,6 +81,12 @@ export function Scatter({ dots }: { dots: Dot[] }) {
           <circle key={d.label} cx={pos(d.x)} cy={S - P - (Math.min(100, Math.max(0, d.y)) / 100) * (S - P - 8)} r={6}
                   fill={ratingColor(d.rating)} fillOpacity={0.85} className="c-halo"><title>{`${d.label}: long ${d.x.toFixed(1)}, short ${d.y.toFixed(1)}`}</title></circle>
         ))}
+        {[0, 25, 50, 75, 100].map((v) => (
+          <g key={v}>
+            <text data-testid="x-tick" x={pos(v)} y={S - P + 11} textAnchor="middle" fontSize="8" className="c-dim">{v}</text>
+            <text data-testid="y-tick" x={P - 4} y={S - P - (v / 100) * (S - P - 8) + 3} textAnchor="end" fontSize="8" className="c-dim">{v}</text>
+          </g>
+        ))}
         <text x={S / 2} y={S - 6} textAnchor="middle" fontSize="10" className="c-muted">long-term score →</text>
         <text transform={`translate(10 ${S / 2}) rotate(-90)`} textAnchor="middle" fontSize="10" className="c-muted">short-term score →</text>
       </svg>

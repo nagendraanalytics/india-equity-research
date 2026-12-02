@@ -464,3 +464,9 @@ a.wl-follow { text-decoration:none; display:inline-block; }
 .pl-list { list-style:none; padding:0; margin:8px 0 0; display:grid; gap:12px; }
 .pl-top { display:flex; justify-content:space-between; gap:10px; }
 .pl-caution { margin-top:4px; padding:6px 8px; border-left:3px solid #e0a93b; font-size:13px; }
+
+.pricechart { position:relative; }
+.chart-tip { position:absolute; top:8px; z-index:5; pointer-events:none; padding:6px 9px; font-size:12px; line-height:1.4;
+  background:rgba(10,14,28,.94); border:1px solid rgba(120,150,230,.35); border-radius:6px; box-shadow:0 4px 14px rgba(0,0,0,.4); }
+.chart-tip div { display:flex; justify-content:space-between; gap:14px; } .chart-tip span { opacity:.75; }
+.chart-tip-fixed { position:fixed; max-width:260px; z-index:50; }
