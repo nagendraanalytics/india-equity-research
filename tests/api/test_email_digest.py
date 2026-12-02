@@ -49,13 +49,15 @@ def test_message_for_a_quiet_list_says_nothing_changed_but_still_lists_the_view(
     assert "Nothing changed" in body and "hold" in body
 
 
-def test_an_empty_watchlist_is_not_emailed(factory):
+def test_an_empty_watchlist_gets_the_market_snapshot_not_silence(factory):
     w = world(factory)
-    uid = commit(factory, lambda s: (lambda u: (s.add(u), s.flush(), u.id)[2])(
+    _improved(factory, w)
+    commit(factory, lambda s: (lambda u: (s.add(u), s.flush(), u.id)[2])(
         User(email="a@example.com", password_hash="x", email_digest_opt_in=True)))
     sent = []
-    assert E.run(factory, lambda *a: sent.append(a), "morning", today=TODAY) == {"sent": 0, "failed": 0}
-    assert sent == []
+    assert E.run(factory, lambda *a: sent.append(a), "morning", today=TODAY) == {"sent": 1, "failed": 0}
+    to, subject, text, html = sent[0]
+    assert subject.startswith("Market snapshot") and "not following any company" in text and "Add to watchlist" in html
 
 
 def test_run_sends_each_slot_once_and_both_slots_in_one_day(factory):
@@ -63,7 +65,7 @@ def test_run_sends_each_slot_once_and_both_slots_in_one_day(factory):
     _quiet(factory, w)
     _person(factory, w)
     sent = []
-    send = lambda to, subject, body: sent.append((to, subject))
+    send = lambda to, subject, body, html=None: sent.append((to, subject))
     assert E.run(factory, send, "morning", today=TODAY) == {"sent": 1, "failed": 0}
     assert E.run(factory, send, "morning", today=TODAY) == {"sent": 0, "failed": 0}
     assert E.run(factory, send, "evening", today=TODAY)["sent"] == 1
@@ -150,3 +152,51 @@ def test_email_digest_choice_is_saved_and_shown_on_me(client, factory):
 
 def test_email_digest_choice_needs_login(client, factory):
     assert client.put("/auth/email-digest", json={"opt_in": True}).status_code == 401
+
+
+def test_html_email_has_a_card_per_company_with_price_moves_scores_reason_and_a_link(factory):
+    w = world(factory)
+    _improved(factory, w)
+    uid = _person(factory, w)
+    with factory() as s:
+        rows = E.rows_for(s, uid)
+    html = E.compose_html("morning", rows, base_url="https://dash.example")
+    r = rows[0]
+    assert r.name in html and "accumulate" in html and "improved" in html
+    assert f"https://dash.example/stocks/{r.isin}" in html
+    assert "long-term 72" in html and "short-term 60" in html
+    assert html.index("What changed") < html.index("Where each stands")
+    assert not re.search(r"\b(buy|sell|order)s?\b", re.sub(r"<[^>]+>", " ", html), re.I)
+
+
+def test_html_escapes_company_names_and_reasons():
+    row = E.Row("A<b>&Co", "hold", None, "unchanged", why="<script>x</script>")
+    html = E.compose_html("evening", [row])
+    assert "<script>" not in html and "A&lt;b&gt;&amp;Co" in html
+
+
+def test_run_hands_the_sender_both_text_and_html(factory):
+    w = world(factory)
+    _quiet(factory, w)
+    _person(factory, w)
+    got = []
+    E.run(factory, lambda *a: got.append(a), "evening", today=TODAY)
+    to, subject, text, html = got[0]
+    assert "Where each stands" in text and html.startswith("<!doctype html>")
+
+
+def test_smtp_sender_attaches_the_html_alternative():
+    calls = {}
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout=None): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def starttls(self, context=None): pass
+        def login(self, user, pw): pass
+        def send_message(self, msg): calls["msg"] = msg
+
+    E.SmtpSender("h", 587, "u", "p", "me <u>", smtp=FakeSMTP)("to@example.com", "S", "plain body", "<p>rich body</p>")
+    msg = calls["msg"]
+    assert msg.get_body(("plain",)).get_content().strip() == "plain body"
+    assert "rich body" in msg.get_body(("html",)).get_content()
