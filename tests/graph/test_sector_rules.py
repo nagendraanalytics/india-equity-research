@@ -53,7 +53,7 @@ NEW_SECTORS = {
 
 def test_every_supported_sector_has_loadable_rules_and_topics_for_each_rule_metric(session):
     import re
-    DERIVED = {"debt_equity", "revenue_growth", "sector_tailwind", "price_vs_sma200", "momentum_3m"}
+    DERIVED = {"debt_equity", "revenue_growth", "sector_tailwind", "price_vs_sma200", "momentum_3m", "pe_ratio"}
     for n, (macro, fname) in enumerate(NEW_SECTORS.items()):
         inst = _inst(session, macro, f"INE0000S{n:04d}")
         assert cg.rules_path_for(session, inst.id).name == fname

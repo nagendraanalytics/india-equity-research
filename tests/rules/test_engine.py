@@ -102,10 +102,10 @@ def test_missing_fact_lowers_confidence_not_score_to_zero(session):
 
 def test_rules_version_recorded(session, tmp_path):
     inst = make_instrument(session)
-    assert evaluate(inst.id, IT_RULES, session).rules_version == "it-2026.11.3"
+    assert evaluate(inst.id, IT_RULES, session).rules_version == "it-2026.11.4"
     # the version comes from the file being evaluated, not a constant
     other = tmp_path / "v.yaml"
-    other.write_text(IT_RULES.read_text().replace("it-2026.11.3", "custom-9"))
+    other.write_text(IT_RULES.read_text().replace("it-2026.11.4", "custom-9"))
     assert evaluate(inst.id, other, session).rules_version == "custom-9"
 
 
@@ -361,3 +361,67 @@ def test_metric_with_only_conflicting_figures_is_missing(session):
     _fact(session, inst, "operating_margin", 26.0, "Q2FY27", conflict=True)
     from ier.rules.engine import _latest
     assert _latest(session, inst.id, "operating_margin") is None
+
+
+# --- valuation: price to earnings is worked out from the last close and four quarters of EPS ---
+
+PE_RULE = """version: v1
+rules:
+  - {metric: pe_ratio, comparison: lower_better, benchmark: 25.0, weight: 0.5, horizon: long, sub_score: valuation}
+"""
+
+
+def _eps(session, inst, values_by_end):
+    src = Source(url="http://example.test/eps", type="api", tier=2)
+    session.add(src)
+    session.flush()
+    for end, v in values_by_end:
+        session.add(Fact(instrument_id=inst.id, source_id=src.id, metric="eps", value=v,
+                         period=f"Q {end}", period_end=end))
+    session.flush()
+
+
+QUARTERS = [date(2025, 12, 31), date(2025, 9, 30), date(2025, 6, 30), date(2025, 3, 31)]
+
+
+def test_pe_ratio_is_last_close_over_four_quarters_of_eps(session, tmp_path):
+    inst = make_instrument(session)
+    inst.last_close = 1000.0
+    _eps(session, inst, [(q, 10.0) for q in QUARTERS])          # trailing EPS 40 -> P/E 25
+    res = evaluate(inst.id, write_rules(tmp_path, PE_RULE), session)
+    d = next(x for x in res.details if x["metric"] == "pe_ratio")
+    assert d["value"] == 25.0 and d["score"] == 50.0
+    assert res.sub_scores["valuation"] == 50.0
+
+
+def test_a_cheaper_share_scores_better_than_a_dearer_one(session, tmp_path):
+    cheap, dear = make_instrument(session), make_instrument(session)
+    for inst, price in ((cheap, 500.0), (dear, 2000.0)):
+        inst.last_close = price
+        _eps(session, inst, [(q, 10.0) for q in QUARTERS])
+    a = evaluate(cheap.id, write_rules(tmp_path, PE_RULE), session).sub_scores["valuation"]
+    b = evaluate(dear.id, write_rules(tmp_path, PE_RULE), session).sub_scores["valuation"]
+    assert a > b
+
+
+@pytest.mark.parametrize("eps,last_close", [
+    ([(q, -1.0) for q in QUARTERS], 1000.0),                      # losses: no meaningful P/E
+    ([(q, 10.0) for q in QUARTERS[:3]], 1000.0),                  # only three quarters
+    ([(date(2025, 12, 31), 10.0), (date(2025, 9, 30), 10.0), (date(2025, 3, 31), 10.0), (date(2024, 12, 31), 10.0)], 1000.0),  # a gap
+    ([(q, 10.0) for q in QUARTERS], None),                        # no price
+])
+def test_pe_ratio_is_missing_when_it_cannot_be_worked_out(session, tmp_path, eps, last_close):
+    inst = make_instrument(session)
+    inst.last_close = last_close
+    _eps(session, inst, eps)
+    res = evaluate(inst.id, write_rules(tmp_path, PE_RULE), session)
+    assert "pe_ratio" in res.missing
+
+
+def test_a_stored_pe_ratio_fact_wins_over_the_worked_out_one(session, tmp_path):
+    inst = make_instrument(session)
+    inst.last_close = 1000.0
+    _eps(session, inst, [(q, 10.0) for q in QUARTERS])
+    add_facts(session, inst, {"pe_ratio": 50.0})
+    d = next(x for x in evaluate(inst.id, write_rules(tmp_path, PE_RULE), session).details if x["metric"] == "pe_ratio")
+    assert d["value"] == 50.0

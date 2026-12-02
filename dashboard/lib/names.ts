@@ -6,6 +6,7 @@ const PLAIN: Record<string, string> = {
   usfda_observations: "USFDA observations",
   momentum_3m: "3-month momentum",
   rsi14: "RSI (14-day)",
+  pe_ratio: "Price to earnings (P/E)",
 };
 
 /** A readable name for an indicator id. */

@@ -10,7 +10,7 @@ import yaml
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ier.db.models import Fact, Source
+from ier.db.models import Fact, Instrument, Source
 from ier.rules.periods import parse_period_end
 
 SUB_SCORES = (
@@ -111,6 +111,35 @@ def _latest(session: Session, instrument_id: int, metric: str,
     return value
 
 
+def _trailing_eps(session: Session, instrument_id: int) -> float | None:
+    """Sum of the latest four consecutive quarters of EPS (Tier 1/2, conflicts left out), else None."""
+    rows = session.execute(
+        select(Fact.value, Fact.period_end, Fact.created_at, Fact.id)
+        .join(Source, Source.id == Fact.source_id)
+        .where(Fact.instrument_id == instrument_id, Fact.metric == "eps", Fact.period_end.is_not(None),
+               Source.tier.is_not(None), Source.tier <= MAX_TIER, Fact.conflict.is_(False))
+    ).all()
+    by_end: dict = {}
+    for r in sorted(rows, key=lambda r: (r.created_at, r.id)):
+        if r.value is not None and math.isfinite(r.value):
+            by_end[r.period_end] = r.value                     # a later load of the same quarter wins
+    ends = sorted(by_end)[-4:]
+    if len(ends) < 4:
+        return None
+    if any(not 80 <= (b - a).days <= 100 for a, b in zip(ends, ends[1:])):
+        return None
+    return sum(by_end[e] for e in ends)
+
+
+def _pe_ratio(session: Session, instrument_id: int) -> float | None:
+    """Last close divided by trailing four-quarter EPS; None when there is no price or the EPS is not positive."""
+    price = session.scalar(select(Instrument.last_close).where(Instrument.id == instrument_id))
+    ttm = _trailing_eps(session, instrument_id)
+    if not price or price <= 0 or ttm is None or ttm <= 0:
+        return None
+    return price / ttm
+
+
 def score_value(value: float, benchmark: float, comparison: str, scale: float = 1.0) -> float:
     """Map a value to 0-100 against a benchmark (higher score is always better).
 
@@ -167,6 +196,8 @@ def evaluate(
 
     def value_of(metric: str) -> float | None:
         v = _latest(session, instrument_id, metric, undated)
+        if v is None and metric == "pe_ratio":
+            v = _pe_ratio(session, instrument_id)
         return _context_value(context, metric) if v is None else v
 
     by_horizon: dict[str, list[tuple[float, float]]] = {h: [] for h in HORIZONS}

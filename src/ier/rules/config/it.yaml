@@ -1,6 +1,6 @@
-version: it-2026.11.3
+version: it-2026.11.4
 # Benchmarks below are PLACEHOLDER, uncalibrated industry medians.
-# valuation and momentum have no IT rules yet, so they score None. sector_tailwind is scored
+# Valuation (pe_ratio) is worked out from the last close and EPS. sector_tailwind is scored
 # from a sector_tailwind Fact if one exists, else from the sector agent's tailwind_input
 # (evaluate(context=...)); with neither it is None.
 rules:
@@ -55,6 +55,12 @@ rules:
     weight: 1.0
     horizon: short
     sub_score: momentum
+  - metric: pe_ratio                # price / trailing four-quarter EPS, worked out from the last close
+    comparison: lower_better
+    benchmark: 25.0  # PLACEHOLDER, uncalibrated sector P/E
+    weight: 0.5      # PLACEHOLDER: valuation counts, but less than the business-quality inputs
+    horizon: long
+    sub_score: valuation
 red_flags:
   - metric: promoter_pledging
     operator: gt

@@ -1,4 +1,4 @@
-version: pharma-2026.11.1
+version: pharma-2026.11.2
 # Indian pharma (NSE macro sector "Healthcare"). Benchmarks below are PLACEHOLDER, uncalibrated
 # industry medians; none of this has been backtested. Metrics with no data score None and lower
 # confidence rather than guessing. sector_tailwind is fed by the sector agent as for IT.
@@ -59,6 +59,12 @@ rules:
     weight: 1.0
     horizon: short
     sub_score: momentum
+  - metric: pe_ratio                # price / trailing four-quarter EPS, worked out from the last close
+    comparison: lower_better
+    benchmark: 28.0  # PLACEHOLDER, uncalibrated sector P/E
+    weight: 0.5      # PLACEHOLDER: valuation counts, but less than the business-quality inputs
+    horizon: long
+    sub_score: valuation
 red_flags:
   - metric: promoter_pledging
     operator: gt
