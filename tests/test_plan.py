@@ -89,3 +89,21 @@ def test_weak_price_trend_adds_a_caution():
     assert any("price trend" in x.lower() for x in picks(p)["A1"]["cautions"])
     q = build_plan([c("A1", "IT", 90, price_long=70.0)], 50000)
     assert not any("price trend" in x.lower() for x in picks(q)["A1"]["cautions"])
+
+
+def test_a_plan_that_lands_in_one_sector_says_so_when_other_sectors_had_nobody():
+    cands = [c("A1", "IT", 90), c("A2", "IT", 80), c("B1", "Pharma", 80, red_flags=["x"])]
+    p = build_plan(cands, 50000, per_sector=2, sectors=["IT", "Pharma"])
+    assert any("all in one sector" in n.lower() for n in p["notes"])
+
+
+def test_a_spread_plan_has_no_concentration_note():
+    cands = [c("A1", "IT", 90), c("B1", "Pharma", 85)]
+    p = build_plan(cands, 50000, per_sector=1)
+    assert not any("one sector" in n.lower() for n in p["notes"])
+
+
+def test_a_sector_holding_over_half_the_invested_money_is_flagged():
+    cands = [c("A1", "IT", 90), c("A2", "IT", 85), c("B1", "Pharma", 80)]
+    p = build_plan(cands, 60000, per_sector=2)
+    assert any("IT" in n and "of the money" in n for n in p["notes"])

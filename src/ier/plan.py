@@ -12,6 +12,7 @@ MAX_PLEDGING = 5.0        # percent of promoter holding pledged; above this a co
 RAN_UP_PCT = 50.0         # one-year gain at or above this, near the 52-week high, is a caution
 RAN_UP_WEIGHT = 0.5       # such a company gets half the normal share of the money
 OK_CONFIDENCE = ("high", "medium")
+MAX_SECTOR_PCT = 50.0     # a sector above this share of the invested money is flagged
 PRICE_BLEND = 0.3         # share of the ranking taken by the price-trend score, when there is one
 WEAK_TREND = 40.0         # a price-trend score below this is shown as a caution
 
@@ -93,6 +94,17 @@ def build_plan(cands: list[dict], amount: float, per_sector: int = 2, cash_pct: 
     invested = round(sum(p["amount"] for p in picks), 2)
     for p in picks:
         p["weight_pct"] = round(p["amount"] / amount * 100, 1) if amount else 0.0
+    held: dict[str, float] = {}
+    for p in picks:
+        held[p["sector"]] = held.get(p["sector"], 0.0) + p["amount"]
+    if len(held) == 1 and len(names) > 1:
+        notes.append(f"The whole plan is all in one sector ({next(iter(held))}); no company in the other sectors "
+                     "passes the filters right now.")
+    elif invested:
+        for sec, amt in sorted(held.items()):
+            if amt / invested * 100 > MAX_SECTOR_PCT:
+                notes.append(f"{sec} takes {round(amt / invested * 100)}% of the money; "
+                             "consider whether you want that much in one sector.")
     if not picks:
         notes.append("No company passes the filters (accumulate rating, medium or high confidence, no red flags, "
                      "pledging at most 5%, recent data), so the whole sum stays in cash.")

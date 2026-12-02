@@ -828,7 +828,7 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
              cash_pct: float = Query(10, ge=0, le=50), s: Session = Depends(db)):
         """A starting shortlist and split for a sum of money, from the stored research views only."""
         from ier.plan import build_plan
-        from ier.price_read import price_read
+        from ier.price_read import near_high, price_read
         q, _ = stock_rows(s)
         q = q.where(or_(Instrument.status == "active", Instrument.status.is_(None)),
                     Instrument.macro_sector.is_not(None), Instrument.last_close.is_not(None))
@@ -850,7 +850,7 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
                 bars, _ = load_price_bars(i.isin, local_dir or None)
                 pr = price_read(bars) if bars else {}
                 ret = (pr.get("returns") or {}).get("1y")
-                near = any("at its 52-week high" in line for line in pr.get("lines") or [])
+                near = near_high(pr)
             cands.append({"isin": i.isin, "name": i.name, "sector": i.macro_sector, "price": i.last_close,
                           "rating": r.rating, "confidence": r.confidence, "long_score": r.long_term_score,
                           "red_flags": list(r.red_flags or []), "pledging": pledge.get(i.id),

@@ -56,3 +56,13 @@ def test_uptrend_wording_does_not_overclaim():
     t = out["trend"]["text"]
     assert "steady" not in t and "tends to continue" not in t.lower()
     assert "not a forecast" in t
+
+
+def test_near_high_is_within_five_percent_of_the_52_week_high_not_only_exactly_at_it():
+    from ier.price_read import near_high
+    assert near_high({"drawdown_pct": -3.2}) is True
+    assert near_high({"drawdown_pct": 0.0}) is True
+    assert near_high({"drawdown_pct": -5.0}) is True
+    assert near_high({"drawdown_pct": -5.1}) is False
+    assert near_high({"drawdown_pct": None}) is False
+    assert near_high({}) is False

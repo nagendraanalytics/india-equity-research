@@ -105,3 +105,12 @@ def price_read(bars: list[Bar]) -> dict:
     else:
         out["status"], out["note"] = "short_history", f"Only {len(bars)} daily prices; need {FULL} for the 200-day average and a full trend read."
     return out
+
+
+NEAR_HIGH_PCT = 5.0   # within this share of the 52-week high counts as "near" it
+
+
+def near_high(read: dict, pct: float = NEAR_HIGH_PCT) -> bool:
+    """True when the price is within `pct` percent of its 52-week high (from a price_read result)."""
+    d = read.get("drawdown_pct")
+    return d is not None and d >= -pct
