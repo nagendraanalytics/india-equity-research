@@ -977,6 +977,24 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
         sectors = sorted({c["sector"] for c in cands})
         return build_plan(cands, amount, per_sector=per_sector, cash_pct=cash_pct, sectors=sectors)
 
+    @app.get("/forecast", response_model=S.ForecastOut)
+    def forecast_list(s: Session = Depends(db)):
+        """For each active company, the range its price has typically moved over the next 5, 10 and 20 trading days."""
+        from ier.forecast import LABEL, forecast
+        from ier.price_read import price_read
+        q, _ = stock_rows(s)
+        q = q.where(or_(Instrument.status == "active", Instrument.status.is_(None))).order_by(Instrument.name)
+        local_dir = cfg.get("local_dir", load_filings_config().get("local_dir"))
+        items = []
+        for r in s.execute(q).all():
+            i = r[0]
+            bars, _ = load_price_bars(i.isin, local_dir or None)
+            f = forecast([b.close for b in bars]) if bars else {"status": "no_data", "close": None, "daily_move_pct": None, "ranges": []}
+            tr = (price_read(bars).get("trend") or {}).get("state") if bars else None
+            items.append({"isin": i.isin, "name": i.name, "sector": i.sector, "rating": r.rating, "status": f["status"],
+                          "close": f["close"], "daily_move_pct": f["daily_move_pct"], "trend": tr, "ranges": f["ranges"]})
+        return {"label": LABEL, "items": items}
+
     @app.get("/stocks/{isin}/candles", response_model=S.CandlesOut)
     def stock_candles(isin: str, days: int = Query(22, ge=5, le=260), s: Session = Depends(db)):
         """Daily open-high-low-close for the last `days` trading days (candlestick chart)."""

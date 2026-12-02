@@ -216,3 +216,10 @@ export interface PortfolioResponse {
   label: string; as_of: string; holdings: HeldRow[]; positions: HeldRow[]; activity: ActivityRow[];
   totals: { value: number; profit_loss: number };
 }
+
+export interface ForecastRange { days: number; low_68: number; high_68: number; low_95: number; high_95: number }
+export interface ForecastItem {
+  isin: string; name: string; sector: string | null; rating: string | null; status: string;
+  close: number | null; daily_move_pct: number | null; trend: string | null; ranges: ForecastRange[];
+}
+export interface ForecastResponse { label: string; items: ForecastItem[] }

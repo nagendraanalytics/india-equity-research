@@ -690,6 +690,31 @@ class PlanSector(BaseModel):
     note: str
 
 
+class ForecastRange(BaseModel):
+    days: int
+    low_68: float
+    high_68: float
+    low_95: float
+    high_95: float
+
+
+class ForecastItem(BaseModel):
+    isin: str
+    name: str
+    sector: str | None = None
+    rating: str | None = None
+    status: str
+    close: float | None = None
+    daily_move_pct: float | None = None
+    trend: str | None = None
+    ranges: list[ForecastRange] = []
+
+
+class ForecastOut(BaseModel):
+    label: str
+    items: list[ForecastItem]
+
+
 class PlanWeek(BaseModel):
     isin: str
     name: str
