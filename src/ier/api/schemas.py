@@ -673,3 +673,20 @@ class PlanOut(BaseModel):
     sectors: list[PlanSector]
     notes: list[str]
     filters: list[str]
+
+
+class CandleOut(BaseModel):
+    day: date
+    open: float
+    high: float
+    low: float
+    close: float
+    volume: float | None = None
+
+
+class CandlesOut(BaseModel):
+    isin: str
+    label: str = SIGNAL_LABEL
+    status: Literal["ok", "no_data"]
+    as_of: date | None = None
+    candles: list[CandleOut]

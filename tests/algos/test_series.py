@@ -81,3 +81,40 @@ def test_load_price_bars_adjusts_for_a_bonus(tmp_path):
 def test_empty_and_single_bar_lists_pass_through():
     assert adjust_for_splits([]) == []
     assert len(adjust_for_splits(_bars(100.0))) == 1
+
+
+from ier.algos.series import load_ohlc
+
+
+def test_load_ohlc_reads_open_high_low_close_volume(tmp_path):
+    d = tmp_path / ISIN
+    d.mkdir()
+    (d / "prices__nse__2026-11-13.csv").write_text(
+        "Date,Open,High,Low,Close,Volume\n2026-11-12,100,105,98,103,1000\n2026-11-13,103,110,102,108,2000\n")
+    rows = load_ohlc(ISIN, str(tmp_path))
+    assert [(r["day"].day, r["open"], r["high"], r["low"], r["close"], r["volume"]) for r in rows] == [
+        (12, 100.0, 105.0, 98.0, 103.0, 1000.0), (13, 103.0, 110.0, 102.0, 108.0, 2000.0)]
+
+
+def test_load_ohlc_skips_rows_without_a_full_candle_and_keeps_order(tmp_path):
+    d = tmp_path / ISIN
+    d.mkdir()
+    (d / "prices__nse__2026-11-13.csv").write_text(
+        "Date,Open,High,Low,Close,Volume\n2026-11-13,103,110,102,108,2000\n2026-11-12,,105,98,103,1000\n"
+        "2026-11-11,100,99,98,99,5\n2026-11-10,100,105,98,103,\n")
+    rows = load_ohlc(ISIN, str(tmp_path))
+    # 11-12 has no open, 11-11 is inconsistent (high below close/open); 11-10 has no volume but is fine
+    assert [r["day"].day for r in rows] == [10, 13] and rows[0]["volume"] is None
+
+
+def test_load_ohlc_follows_the_bonus_adjustment(tmp_path):
+    d = tmp_path / ISIN
+    d.mkdir()
+    (d / "prices__nse__2026-11-13.csv").write_text(
+        "Date,Open,High,Low,Close,Volume\n2026-11-12,1800,1830,1790,1814,10\n2026-11-13,960,980,940,950.5,20\n")
+    rows = load_ohlc(ISIN, str(tmp_path))
+    assert round(rows[0]["close"], 1) == 907.0 and round(rows[0]["high"], 1) == 915.0 and rows[1]["close"] == 950.5
+
+
+def test_load_ohlc_nothing_to_read():
+    assert load_ohlc(ISIN, None) == [] and load_ohlc(ISIN, "/nonexistent") == []

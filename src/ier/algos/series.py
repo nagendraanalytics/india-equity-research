@@ -82,3 +82,50 @@ def load_index_bars(session: Session, series_id: str) -> list[Bar]:
         select(SeriesPoint.day, SeriesPoint.value).where(SeriesPoint.series_id == series_id).order_by(SeriesPoint.day)
     ).all()
     return clean_bars((d, v, None) for d, v in pts)
+
+
+def _f(text: str | None) -> float | None:
+    try:
+        v = float((text or "").replace(",", "").strip())
+    except ValueError:
+        return None
+    return v if math.isfinite(v) else None
+
+
+def load_ohlc(isin: str, local_dir: str | None) -> list[dict]:
+    """Daily candles (day, open, high, low, close, volume), oldest first, adjusted for bonus issues and
+    splits the same way as the close series. Days without a full, consistent candle are left out."""
+    import csv
+    import io
+    if not local_dir:
+        return []
+    try:
+        paths = list_feed_files(isin, local_dir, PRICES)
+    except FetchRefused:
+        return []
+    raw: dict[date, dict] = {}
+    for p in paths:
+        for r in csv.DictReader(io.StringIO(p.read_text(encoding="utf-8", errors="replace").lstrip("﻿"))):
+            r = {(k or "").strip().lower(): v for k, v in r.items()}
+            try:
+                day = date.fromisoformat((r.get("date") or "").strip()[:10])
+            except ValueError:
+                continue
+            o, h, lo, c = (_f(r.get(k)) for k in ("open", "high", "low", "close"))
+            v = _f(r.get("volume"))
+            if None in (o, h, lo, c) or min(o, h, lo, c) <= 0 or h < max(o, c, lo) or lo > min(o, c, h):
+                continue
+            raw[day] = {"day": day, "open": o, "high": h, "low": lo, "close": c,
+                        "volume": v if v is not None and v >= 0 else None}
+    days = sorted(raw)
+    if not days:
+        return []
+    bars = [Bar(d, raw[d]["close"], raw[d]["volume"]) for d in days]
+    adjusted = adjust_for_splits(bars)
+    out = []
+    for d, adj in zip(days, adjusted):
+        r = raw[d]
+        k = adj.close / r["close"]
+        out.append({"day": d, "open": r["open"] * k, "high": r["high"] * k, "low": r["low"] * k, "close": adj.close,
+                    "volume": adj.volume})
+    return out

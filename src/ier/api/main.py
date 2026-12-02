@@ -858,6 +858,16 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
         sectors = sorted({c["sector"] for c in cands})
         return build_plan(cands, amount, per_sector=per_sector, cash_pct=cash_pct, sectors=sectors)
 
+    @app.get("/stocks/{isin}/candles", response_model=S.CandlesOut)
+    def stock_candles(isin: str, days: int = Query(22, ge=5, le=260), s: Session = Depends(db)):
+        """Daily open-high-low-close for the last `days` trading days (candlestick chart)."""
+        from ier.algos.series import load_ohlc
+        instrument_or_404(s, isin)
+        local_dir = cfg.get("local_dir", load_filings_config().get("local_dir"))
+        rows = load_ohlc(isin, local_dir or None)[-days:]
+        return {"isin": isin, "status": "ok" if rows else "no_data", "as_of": rows[-1]["day"] if rows else None,
+                "candles": rows}
+
     @app.get("/stocks/{isin}/price-read", response_model=S.PriceReadOut)
     def stock_price_read(isin: str, s: Session = Depends(db)):
         """The share's price history in plain words: trend, returns, 52-week range, bumpiness, volume."""

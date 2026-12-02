@@ -63,3 +63,29 @@ def test_plan_validates_input_and_avoids_order_language(make_app, factory, tmp_p
     body.pop("label")
     text = str(body).lower()
     assert not any(bad in text for bad in FORBIDDEN)
+
+
+def _ohlc(root, isin, n):
+    d = root / isin
+    d.mkdir(parents=True, exist_ok=True)
+    start = date.today() - timedelta(days=n)
+    rows = ["Date,Open,High,Low,Close,Volume"] + [
+        f"{(start + timedelta(days=i)).isoformat()},{100 + i},{103 + i},{98 + i},{101 + i},{1000 + i}" for i in range(n)]
+    (d / f"prices__nse__{date.today().isoformat()}.csv").write_text("\n".join(rows), encoding="utf-8")
+
+
+def test_candles_returns_the_last_days_of_open_high_low_close(make_app, factory, tmp_path):
+    w = world(factory)
+    _ohlc(tmp_path, w["isin_a"], 120)
+    with TestClient(make_app(config={"local_dir": str(tmp_path)})) as c:
+        body = c.get(f"/stocks/{w['isin_a']}/candles", params={"days": 22}).json()
+        none = c.get(f"/stocks/{w['isin_b']}/candles").json()
+        assert c.get(f"/stocks/{w['isin_a']}/candles", params={"days": 2}).status_code == 422
+        assert c.get("/stocks/INE0000NOPE0/candles").status_code == 404
+    assert body["status"] == "ok" and len(body["candles"]) == 22
+    last = body["candles"][-1]
+    assert last["open"] == 100 + 119 and last["high"] == 103 + 119 and last["low"] == 98 + 119 and last["close"] == 101 + 119
+    assert body["candles"][0]["day"] < last["day"] and body["as_of"] == last["day"]
+    assert none["status"] == "no_data" and none["candles"] == []
+    text = str({k: v for k, v in body.items() if k != "label"}).lower()
+    assert not any(bad in text for bad in FORBIDDEN)

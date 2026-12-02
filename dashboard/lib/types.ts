@@ -194,3 +194,6 @@ export interface PlanResponse {
   picks: PlanPick[]; sectors: Array<{ sector: string; candidates: number; picked: number; note: string }>;
   notes: string[]; filters: string[];
 }
+
+export interface Candle { day: string; open: number; high: number; low: number; close: number; volume: number | null }
+export interface CandlesResponse { isin: string; label: string; status: "ok" | "no_data"; as_of: string | null; candles: Candle[] }
