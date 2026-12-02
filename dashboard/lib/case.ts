@@ -1,12 +1,12 @@
 import type { Driver } from "./types";
 
-const words = (m: string) => { const t = m.replace(/_/g, " "); return t.charAt(0).toUpperCase() + t.slice(1); };
+import { metricName as words } from "./names";
 const num = (v: number) => (Math.abs(v) >= 100 ? v.toFixed(0) : String(Math.round(v * 100) / 100));
 const pts = (v: number) => `${v >= 0 ? "+" : "-"}${Math.abs(v).toFixed(1)} points`;
 
 export interface CaseInput {
   name: string; rating: string | null; confidence: string | null; long: number | null; short: number | null;
-  drivers: Driver[]; trend: string | null;
+  drivers: Driver[]; trend: string | null; ranUp?: { oneYear: number | null; nearHigh: boolean };
 }
 
 const phrase = (x: Driver) => `${words(x.metric)} ${num(x.value)} against a benchmark of ${num(x.benchmark)} (${pts(x.effect)})`;
@@ -23,5 +23,8 @@ export function caseSummary(c: CaseInput): string[] {
     up.length ? `What supports it: ${up.map(phrase).join("; ")}.` : "What supports it: no indicator is adding to the score yet.",
     down.length ? `What counts against it: ${down.map(phrase).join("; ")}.` : "What counts against it: no indicator is pulling the score down."];
   if (c.trend) out.push(`Price: ${c.trend}`);
+  if (c.ranUp && c.ranUp.nearHigh && c.ranUp.oneYear !== null && c.ranUp.oneYear >= 50) {
+    out.push(`Caution: the price has already risen ${Math.round(c.ranUp.oneYear)}% in a year and sits near its 52-week high. A high score is not a reason to buy now.`);
+  }
   return out;
 }

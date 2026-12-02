@@ -456,3 +456,5 @@ a.wl-follow { text-decoration:none; display:inline-block; }
 .pr-returns li span { font-size:12px; opacity:.75; }
 .pr-returns li b { font-family:var(--mono); font-size:18px; }
 @media (min-width: 640px) { .pr-returns { grid-template-columns:repeat(4, minmax(0, 1fr)); } }
+.legend li { display:inline-flex; align-items:center; gap:6px; }
+.legend li svg { flex:none; }

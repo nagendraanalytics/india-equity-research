@@ -1,3 +1,4 @@
+import { joinClauses } from "./names";
 import { CAP_COLS, STRONG_AT, WEAK_AT, breadth, capLabel, marketMood, pct, sectorPriceStats, strongestWeakest } from "./market";
 import type { HistoryPoint, StockDetail, StockItem, WatchlistItem } from "./types";
 import { firstItems } from "./verdict";
@@ -153,7 +154,7 @@ export function companyNarrative(s: StockDetail, history: HistoryPoint[]): strin
   }
 
   const good = firstItems(s.benefits, 3), bad = firstItems(s.risks, 3), flags = firstItems(s.red_flags, 3);
-  const mix = [good.length && `Going well: ${good.join("; ")}.`, bad.length && `To watch: ${bad.join("; ")}.`, flags.length && `Red flags on record: ${flags.join("; ")}.`].filter(Boolean);
+  const mix = [good.length && `Going well: ${joinClauses(good)}.`, bad.length && `To watch: ${joinClauses(bad)}.`, flags.length && `Red flags on record: ${joinClauses(flags)}.`].filter(Boolean);
   if (mix.length) out.push(mix.join(" "));
 
   const pts = history.filter((h) => h.long_term_score !== null).sort((a, b) => a.run_date.localeCompare(b.run_date));

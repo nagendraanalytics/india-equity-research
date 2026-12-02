@@ -3,7 +3,7 @@ import { caseSummary } from "../lib/case";
 import { useApi } from "../lib/useApi";
 import type { DriversResponse, HistoryResponse, PriceReadResponse, StockDetail } from "../lib/types";
 
-const words = (m: string) => { const t = m.replace(/_/g, " "); return t.charAt(0).toUpperCase() + t.slice(1); };
+import { metricName as words } from "../lib/names";
 
 /** Horizontal bars either side of zero: green lifts the score, red pulls it down. */
 function EffectChart({ drivers }: { drivers: DriversResponse["drivers"] }) {
@@ -65,7 +65,8 @@ export function WhyRating({ s, hist }: { s: StockDetail; hist: HistoryResponse |
   const read = useApi<PriceReadResponse>(`/stocks/${encodeURIComponent(s.isin)}/price-read`);
   const rows = drivers.state === "ok" ? drivers.data.drivers : [];
   const trend = read.state === "ok" ? read.data.lines[0] ?? null : null;
-  const summary = caseSummary({ name: s.name, rating: s.rating, confidence: s.confidence, long: s.long_term_score, short: s.short_term_score, drivers: rows, trend });
+  const summary = caseSummary({ name: s.name, rating: s.rating, confidence: s.confidence, long: s.long_term_score, short: s.short_term_score, drivers: rows, trend,
+    ranUp: read.state === "ok" ? { oneYear: read.data.returns["1y"], nearHigh: read.data.lines.some((l) => /at its 52-week high|near its 52-week high/i.test(l)) } : undefined });
   const items = hist?.items ?? [];
   return (
     <div className="sb-card" data-testid="case">

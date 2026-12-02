@@ -2,7 +2,7 @@
 import { useApi } from "../lib/useApi";
 import type { DriversResponse } from "../lib/types";
 
-const words = (m: string) => { const t = m.replace(/_/g, " "); return t.charAt(0).toUpperCase() + t.slice(1); };
+import { metricName as words } from "../lib/names";
 const signed = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}`;
 const num = (v: number) => (Math.abs(v) >= 100 ? v.toFixed(0) : String(Math.round(v * 100) / 100));
 
@@ -21,7 +21,7 @@ export function DriversPanel({ isin }: { isin: string }) {
       {ch ? (
         <p data-testid="drivers-changes">
           Since {ch.previous_run_date}: {moved.length ? moved.join(", ") : "no change in the scores"}.
-          {ch.sub_scores.length ? ` Biggest moves: ${ch.sub_scores.slice(0, 3).map((x) => `${x.name.replace(/_/g, " ")} ${Math.round(x.previous)} to ${Math.round(x.current)}`).join("; ")}.` : ""}
+          {ch.sub_scores.length ? ` Biggest moves: ${ch.sub_scores.slice(0, 3).map((x) => `${words(x.name)} ${Math.round(x.previous)} to ${Math.round(x.current)}`).join("; ")}.` : ""}
         </p>
       ) : null}
       {d.drivers.length > 0 ? (

@@ -2,7 +2,7 @@
 import { useApi } from "../lib/useApi";
 import type { InvalidationResponse } from "../lib/types";
 
-const words = (m: string) => { const t = m.replace(/_/g, " "); return t.charAt(0).toUpperCase() + t.slice(1); };
+import { metricName as words } from "../lib/names";
 const num = (v: number) => (Math.abs(v) >= 100 ? v.toFixed(0) : String(Math.round(v * 100) / 100));
 
 /** Where each view would stop holding: a price review level and the strengths the long-term view leans on. */

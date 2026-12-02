@@ -1,4 +1,5 @@
 "use client";
+import { periodNote } from "../lib/names";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -93,7 +94,8 @@ export function StockView({ isin }: { isin: string }) {
 
       <div className="co-why">
         <div className="sb-card" data-testid="why-good"><h2>What is going well</h2>
-          {good.length ? <ul>{good.map((t, i) => <li key={i}>{t}</li>)}</ul> : <p className="muted">Nothing recorded yet.</p>}</div>
+          {good.length ? <ul>{good.map((t, i) => <li key={i}>{t}</li>)}</ul> : <p className="muted">Nothing recorded yet.</p>}
+          {periodNote([...good, ...bad]) ? <p className="muted" data-testid="period-note">{periodNote([...good, ...bad])}</p> : null}</div>
         <div className="sb-card" data-testid="why-risk"><h2>What to watch</h2>
           {bad.length ? <ul>{bad.map((t, i) => <li key={i}>{t}</li>)}</ul> : <p className="muted">Nothing recorded yet.</p>}</div>
       </div>
