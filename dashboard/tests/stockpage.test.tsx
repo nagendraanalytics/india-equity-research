@@ -135,18 +135,19 @@ describe("price chart on the company page", () => {
 });
 
 const READ = { isin: "INE000A01011", label: "x", as_of: "2026-11-30", close: 105, status: "ok", note: "",
-  trend: { state: "up", text: "The price is above its 50-day and 200-day averages, a steady uptrend." },
+  trend: { state: "up", text: "The price is above its 50-day and 200-day averages: the recent direction is up (a description, not a forecast)." },
   returns: { "1m": 4.2, "3m": 9.1, "6m": null, "1y": 22.5 }, range: null, drawdown_pct: -3.1, volatility: null, volume: null,
-  lines: ["The price is above its 50-day and 200-day averages, a steady uptrend.", "Change over 1 month +4.2%, 3 months +9.1%, 1 year +22.5%."] };
+  lines: ["The price is above its 50-day and 200-day averages: the recent direction is up (a description, not a forecast).", "Change over 1 month +4.2%, 3 months +9.1%, 1 year +22.5%."] };
 
 describe("price read on the company page", () => {
   it("lists the plain-words lines and a returns strip", async () => {
     installFetch({ ...routes(), "GET /stocks/INE000A01011/price-read": READ });
     render(<StockView isin="INE000A01011" />);
     const box = await screen.findByTestId("price-read");
-    expect(box).toHaveTextContent(/steady uptrend/i);
+    expect(box).toHaveTextContent(/recent direction is up/i);
     expect(within(box).getByTestId("pr-returns")).toHaveTextContent(/1 month.*\+4\.2%/);
     expect(within(box).getByTestId("pr-returns")).toHaveTextContent(/1 year.*\+22\.5%/);
+    expect(within(box).getByTestId("pr-returns")).toHaveClass("pr-returns");
     expect(within(box).queryByText(/6 months/)).not.toBeInTheDocument();
   });
 
@@ -176,7 +177,7 @@ describe("the case for the view", () => {
     const box = await screen.findByTestId("case");
     expect(await within(box).findByTestId("case-summary")).toHaveTextContent(/our view is "accumulate".*What supports it: Operating margin 28/s);
     expect(within(box).getByTestId("case-summary")).toHaveTextContent(/What counts against it: Debt equity 0\.4/);
-    expect(within(box).getByTestId("case-summary")).toHaveTextContent(/steady uptrend/);
+    expect(within(box).getByTestId("case-summary")).toHaveTextContent(/recent direction is up/);
     expect(within(box).getByRole("img", { name: /what lifts and what drags the score/i })).toBeInTheDocument();
     expect(within(box).getByRole("img", { name: /score over time/i })).toBeInTheDocument();
     expect(box).toHaveTextContent(/not a guarantee/i);

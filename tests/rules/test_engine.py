@@ -318,3 +318,27 @@ def test_details_list_each_scored_rule_with_its_effect_and_the_missing_ones(sess
         if rows:
             total = res.long_term if h == "long" else res.short_term
             assert sum(d["effect"] for d in rows) == pytest.approx(total - 50.0)
+
+
+TWO = """version: v1
+rules:
+  - {metric: a, comparison: higher_better, benchmark: 10, weight: 1, horizon: long, sub_score: quality}
+  - {metric: b, comparison: higher_better, benchmark: 10, weight: 1, horizon: long, sub_score: quality}
+  - {metric: c, comparison: higher_better, benchmark: 10, weight: 1, horizon: short, sub_score: momentum}
+"""
+
+
+def test_one_indicator_alone_does_not_make_a_horizon_score(session, tmp_path):
+    inst = make_instrument(session)
+    add_facts(session, inst, {"a": 20.0, "c": 20.0})
+    res = evaluate(inst.id, write_rules(tmp_path, TWO), session)
+    assert res.long_term is None and res.short_term is None            # one indicator each is not enough to score a horizon
+    assert any("at least 2" in n for n in res.notes)
+    assert {d["metric"] for d in res.details} == {"a", "c"}            # but each indicator is still shown
+
+
+def test_two_indicators_make_a_horizon_score(session, tmp_path):
+    inst = make_instrument(session)
+    add_facts(session, inst, {"a": 20.0, "b": 5.0})
+    res = evaluate(inst.id, write_rules(tmp_path, TWO), session)
+    assert res.long_term is not None and res.short_term is None

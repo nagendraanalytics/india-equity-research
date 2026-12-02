@@ -43,6 +43,7 @@ from sqlalchemy import func, or_, select, text
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
+from ier.agents.claim_filter import clean_benefits
 from ier.algos import registry as algo_registry
 from ier.algos.config import load_algo_config
 from ier.algos.core import Ctx
@@ -743,7 +744,8 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
             conf = s.scalar(select(Scorecard.confidence).where(Scorecard.id == r.sig_card))
             sig = signal_out(r, conf)
         return {**stock_item(r), "agent_id": agent_id, "sub_scores": r.sub_scores,
-                "benefits": r.benefits, "risks": r.risks, "red_flags": r.red_flags, "signal": sig}
+                "benefits": clean_benefits(r.benefits or []), "risks": r.risks,
+                "red_flags": r.red_flags, "signal": sig}
 
     @app.get("/market/events", response_model=S.MarketEventsOut)
     def market_events(days: int = Query(30, ge=1, le=365), s: Session = Depends(db)):

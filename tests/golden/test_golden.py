@@ -85,7 +85,7 @@ def test_golden_scores_within_ranges(run, golden):
             assert sig.rating == exp["rating"], f"{name}: {sig.rating!r}"
             assert sig.scorecard_id == card.id
             # the stored combined score (quoted in the reasons) is inside the hand-derived range
-            if exp["confidence"] != "low":
+            if exp["confidence"] != "low" and exp["short_term"] is not None:   # with one horizon only, the score is used alone
                 import re
                 combined = float(re.search(r"Combined score ([\d.]+)", sig.reasons[0]).group(1))
                 _within(combined, exp["combined"], f"{name} combined")
@@ -95,18 +95,21 @@ def test_golden_scores_within_ranges(run, golden):
 
 
 def test_red_flag_caps_an_otherwise_accumulate_score_at_hold(run, golden):
+    """Company four carries a real red flag (22% pledged). With pledging now counted in the long-term score it
+    no longer reaches the accumulate band on its own, so lift the stored score to prove the cap still binds."""
     four = next(c for c in golden["companies"] if c["key"] == "four")
     with run["factory"]() as s:
         inst, card = _card(s, four)
         sig = s.scalars(select(Signal).where(Signal.instrument_id == inst.id)).one()
-        assert sig.rating == "hold"
-        assert any("Red flag cap applied" in r for r in sig.reasons)
-        # Without the flag the very same scorecard maps to the uncapped band (real signal rules).
-        rr = RuleResult(sub_scores=dict(card.sub_scores), long_term=card.long_term_score,
-                        short_term=card.short_term_score, red_flags=[], rules_version="x")
-        assert compute_signal(card, rr, DEFAULT_PATH).rating == four["expected"]["uncapped_rating"]
-        # and the red flag text is quoted verbatim from the rules engine
-        assert any(card.red_flags[0] in r for r in sig.reasons)
+        assert sig.rating == "hold" and card.red_flags
+        card.long_term_score = 85.0
+        rr = RuleResult(sub_scores=dict(card.sub_scores), long_term=85.0, short_term=None, red_flags=list(card.red_flags), rules_version="x")
+        capped = compute_signal(card, rr, DEFAULT_PATH)
+        assert capped.rating == "hold" and any("Red flag cap applied" in r for r in capped.reasons)
+        assert any(card.red_flags[0] in r for r in capped.reasons)           # the flag text is quoted verbatim
+        clean = RuleResult(sub_scores=dict(card.sub_scores), long_term=85.0, short_term=None, red_flags=[], rules_version="x")
+        assert compute_signal(card, clean, DEFAULT_PATH).rating == "accumulate"  # without the flag the same score is accumulate
+        s.rollback()
 
 
 def test_thin_evidence_is_gated_whatever_the_score(run, golden):

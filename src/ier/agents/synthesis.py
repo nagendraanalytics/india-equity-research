@@ -22,6 +22,8 @@ from ier.knowledge.retrieval import Embedder, retrieve
 from ier.llm.router import complete
 from ier.rules.engine import RuleResult
 
+from ier.agents.claim_filter import is_false_benefit
+
 QUERY = "growth, profitability, margins, debt, governance, risks, litigation, guidance, outlook"
 TOP_K = 10
 
@@ -77,6 +79,7 @@ def draft_claims(
         Claim(kind=c.kind, text=c.text, severity=c.severity, horizon=c.horizon,
               evidence_ids=list(dict.fromkeys(c.evidence_ids)))
         for c in out.claims
+        if not (c.kind == "benefit" and is_false_benefit(c.text))
     ]
 
 

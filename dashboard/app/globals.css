@@ -450,3 +450,9 @@ a.wl-follow { text-decoration:none; display:inline-block; }
 .drv { margin-top:16px; } .drv h3 { margin:0 0 4px; } .drv table { width:100%; } .drv td, .drv th { padding:7px 10px; vertical-align:middle; text-align:left; }
 .drv .num { font-variant-numeric:tabular-nums; font-family:var(--mono); } .drv-up b { color:#2bf0a0; } .drv-down b { color:#ff5c7a; }
 .corp { margin-top:16px; } .corp h3 { margin:0 0 6px; } .corp-list { margin:6px 0; padding-left:18px; line-height:1.6; } .corp-closed { color:var(--warn); font-weight:600; }
+
+.pr-returns { list-style:none; padding:0; margin:8px 0 12px; display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; }
+.pr-returns li { display:flex; flex-direction:column; gap:2px; padding:8px 10px; border:1px solid var(--line, #2a2f3a); border-radius:6px; }
+.pr-returns li span { font-size:12px; opacity:.75; }
+.pr-returns li b { font-family:var(--mono); font-size:18px; }
+@media (min-width: 640px) { .pr-returns { grid-template-columns:repeat(4, minmax(0, 1fr)); } }

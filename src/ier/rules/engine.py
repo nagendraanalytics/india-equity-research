@@ -131,6 +131,9 @@ def score_value(value: float, benchmark: float, comparison: str, scale: float = 
     return max(0.0, min(100.0, 50.0 + 50.0 * rel))
 
 
+MIN_INDICATORS = 2     # a horizon needs at least this many scored indicators; one alone is not a score
+
+
 def _weighted(pairs: list[tuple[float, float]]) -> float | None:
     total = sum(w for _, w in pairs)
     if not pairs or total <= 0:
@@ -200,10 +203,17 @@ def evaluate(
     if undated:
         notes.append("Facts with no parseable period were ignored for: "
                      + ", ".join(sorted(undated)))
+    horizon: dict[str, float | None] = {}
+    for h in ("long", "short"):
+        if 0 < len(by_horizon[h]) < MIN_INDICATORS:
+            notes.append(f"{h.capitalize()}-term not scored: only {len(by_horizon[h])} indicator has data; need at least {MIN_INDICATORS}.")
+            horizon[h] = None
+        else:
+            horizon[h] = _weighted(by_horizon[h])
     return RuleResult(
         sub_scores={name: _weighted(pairs) for name, pairs in by_sub.items()},
-        long_term=_weighted(by_horizon["long"]),
-        short_term=_weighted(by_horizon["short"]),
+        long_term=horizon["long"],
+        short_term=horizon["short"],
         red_flags=red_flags,
         rules_version=str(cfg["version"]),
         missing=missing,

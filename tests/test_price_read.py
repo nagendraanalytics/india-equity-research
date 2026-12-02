@@ -49,3 +49,10 @@ def test_wording_avoids_instruction_language():
     out = pr.price_read(bars([100 + i * 0.5 for i in range(300)]))
     text = " ".join(out["lines"]).lower()
     assert not any(w in text for w in ("buy", "sell", "order", "target"))
+
+
+def test_uptrend_wording_does_not_overclaim():
+    out = pr.price_read(bars([100 + i * 0.1 for i in range(260)]))
+    t = out["trend"]["text"]
+    assert "steady" not in t and "tends to continue" not in t.lower()
+    assert "not a forecast" in t

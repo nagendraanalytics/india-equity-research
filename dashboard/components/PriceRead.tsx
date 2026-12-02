@@ -14,7 +14,7 @@ export function PriceRead({ isin }: { isin: string }) {
     <div className="sb-card" data-testid="price-read">
       <h2>The price in plain words</h2>
       {shown.length > 0 ? (
-        <ul className="co-kv" data-testid="pr-returns">
+        <ul className="pr-returns" data-testid="pr-returns">
           {shown.map(([k, label]) => {
             const v = d.returns[k] as number;
             return <li key={k}><span>{label}</span><b className={v >= 0 ? "sb-up" : "sb-down"}>{v >= 0 ? "+" : ""}{v.toFixed(1)}%</b></li>;

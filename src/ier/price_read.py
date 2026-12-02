@@ -31,9 +31,9 @@ def _trend(closes: list[float]) -> dict | None:
     if s50 is None or s200 is None:
         return None
     if last > s50 and last > s200:
-        return {"state": "up", "text": "The price is above its 50-day and 200-day averages, a steady uptrend."}
+        return {"state": "up", "text": "The price is above its 50-day and 200-day averages: the recent direction is up (a description, not a forecast)."}
     if last < s50 and last < s200:
-        return {"state": "down", "text": "The price is below its 50-day and 200-day averages, a downtrend."}
+        return {"state": "down", "text": "The price is below its 50-day and 200-day averages: the recent direction is down (a description, not a forecast)."}
     return {"state": "mixed", "text": "The price is between its 50-day and 200-day averages, so the trend is mixed."}
 
 

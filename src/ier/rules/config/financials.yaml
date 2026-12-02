@@ -44,7 +44,7 @@ rules:
     comparison: lower_better
     benchmark: 2.0  # PLACEHOLDER, uncalibrated
     weight: 1.0
-    horizon: short
+    horizon: long
     sub_score: governance
   - metric: sector_tailwind         # 0-100, from the sector agent (50 = neutral)
     comparison: higher_better
