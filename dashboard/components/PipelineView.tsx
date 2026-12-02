@@ -94,7 +94,7 @@ export function PipelineView({ pollMs = PIPELINE_POLL_MS }: { pollMs?: number })
   const stage = (t: number) => {
     const xs = agents.filter((a) => a.tier === t);
     const n = (s: string) => xs.filter((a) => a.status === s).length;
-    return { t, total: xs.length, running: n("running"), failed: n("failed") + n("degraded"), done: n("completed") };
+    return { t, total: xs.length, running: n("running"), failed: n("failed"), degraded: n("degraded"), done: n("completed") };
   };
 
   // Gantt geometry
@@ -121,9 +121,9 @@ export function PipelineView({ pollMs = PIPELINE_POLL_MS }: { pollMs?: number })
               <b>{s.total}</b>
               <span className="stage-bar" aria-hidden="true">
                 <i style={{ flex: s.done, background: STATUS_COLORS.completed }} /><i style={{ flex: s.running, background: STATUS_COLORS.running }} />
-                <i style={{ flex: s.failed, background: STATUS_COLORS.failed }} /><i style={{ flex: Math.max(0, s.total - s.done - s.running - s.failed), background: STATUS_COLORS.idle }} />
+                <i style={{ flex: s.failed, background: STATUS_COLORS.failed }} /><i style={{ flex: s.degraded, background: STATUS_COLORS.degraded }} /><i style={{ flex: Math.max(0, s.total - s.done - s.running - s.failed - s.degraded), background: STATUS_COLORS.idle }} />
               </span>
-              <span className="stage-note">{s.running} running · {s.failed} failed</span>
+              <span className="stage-note">{s.running} running · {s.failed} failed{s.degraded ? ` · ${s.degraded} partly failed` : ""}</span>
             </button>
           </li>); })}
       </ol>

@@ -42,4 +42,13 @@ describe("pipeline dashboard", () => {
     await user.click(await screen.findByRole("button", { name: /master stage/i }));
     expect(screen.getByText(/no agent ran in this window/i)).toBeInTheDocument();
   });
+
+  it("counts a partly failed agent apart from a failed one", async () => {
+    const tree = JSON.parse(JSON.stringify(TREE));
+    tree.tree.status = "degraded";
+    installFetch({ ...routes(), "GET /agents/tree": tree });
+    render(<PipelineView pollMs={60_000} />);
+    const stages = await screen.findByRole("list", { name: /pipeline stages/i });
+    expect(stages).toHaveTextContent(/1 partly failed/);
+  });
 });
