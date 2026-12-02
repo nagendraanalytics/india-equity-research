@@ -388,6 +388,7 @@ def _parser() -> argparse.ArgumentParser:
     bse_sh.add_argument("--symbols", default=None, help="comma-separated NSE symbols (default: every company with a BSE code)")
     tpf = sub.add_parser("tapetide-financials", help="load quarterly results, ratios and shareholding from the Tapetide API as Facts")
     tpf.add_argument("--symbols", default=None, help="comma-separated NSE symbols (default: every company with an NSE code)")
+    sub.add_parser("repair-periods", help="fix each fact's period end date from its period label (Indian fiscal year); safe to repeat")
     sub.add_parser("derive-facts", help="work out operating margin, revenue growth and debt/equity from facts already saved (no model calls)")
     cl = sub.add_parser("corporate-links", help="load parent/subsidiary ties from a CSV (nse_code,relation,related_name,ownership_pct,note,source_url)")
     cl.add_argument("csv", help="path to the CSV file")
@@ -529,6 +530,12 @@ def main(argv: list[str] | None = None, *, session_factory: Callable[[], Session
                 sys.exit(f"error: {exc}")
             s.commit()
         print(f"run {run_id}: {len(jobs)} jobs queued for {args.macro_sector!r}")
+    elif args.command == "repair-periods":
+        from ier.agents.fundamentals import repair_period_ends
+        with factory() as s:
+            n = repair_period_ends(s)
+            s.commit()
+        print(f"period end dates fixed on {n} facts")
     elif args.command == "derive-facts":
         from ier.agents.fundamentals import derive_all
         with factory() as s:

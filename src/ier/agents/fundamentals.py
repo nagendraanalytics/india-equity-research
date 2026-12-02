@@ -207,14 +207,32 @@ def _value_in_text(value: float, text: str) -> bool:
 
 
 def _period_end(item: ExtractedFact):
-    """The model's ISO period_end if valid, else the end date parsed from the period label;
-    None if neither works (the rules engine then ignores the fact and says so)."""
+    """End date of the reported period. The label is read by code (Indian fiscal year: Q1 is
+    Apr-Jun), because models give wrong dates for labels like "Q1 FY27". The model's ISO date is
+    only the fallback when the label cannot be read; None if neither works (the rules engine
+    then ignores the fact and says so)."""
+    parsed = parse_period_end(item.period)
+    if parsed is not None:
+        return parsed
     if item.period_end:
         try:
             return date.fromisoformat(item.period_end.strip())
         except ValueError:
             pass
-    return parse_period_end(item.period)
+    return None
+
+
+def repair_period_ends(session: Session) -> int:
+    """Set period_end from the period label on stored facts where they disagree. Facts whose label
+    cannot be read are left alone. Safe to repeat. Returns how many facts changed."""
+    n = 0
+    for f in session.scalars(select(Fact)):
+        parsed = parse_period_end(f.period)
+        if parsed is not None and f.period_end != parsed:
+            f.period_end = parsed
+            n += 1
+    session.flush()
+    return n
 
 
 def _stale(session: Session, run_id: str, instrument_id: int, reason: str) -> list[Fact]:

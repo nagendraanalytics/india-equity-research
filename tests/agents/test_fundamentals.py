@@ -575,3 +575,32 @@ def test_derive_all_covers_every_company_and_counts_what_it_added(session, inst)
     session.flush()
     assert derive_all(session) == {"companies": 1, "added": 1}
     assert derive_all(session) == {"companies": 1, "added": 0}
+
+
+# --- the period label decides the end date; a model's date is only a fallback --------------
+
+def test_period_label_beats_a_wrong_model_date():
+    wrong = ExtractedFact(metric="revenue", value=1, period="Q1 FY27", period_end="2027-03-31", chunk_id=1)
+    assert fundamentals._period_end(wrong) == date(2026, 6, 30)       # Q1 of FY27 ends 30 Jun 2026
+    q4 = ExtractedFact(metric="revenue", value=1, period="Q4 FY25", period_end="2025-12-31", chunk_id=1)
+    assert fundamentals._period_end(q4) == date(2025, 3, 31)
+
+
+def test_model_date_is_used_when_the_label_cannot_be_read():
+    f = ExtractedFact(metric="revenue", value=1, period="latest", period_end="2026-06-30", chunk_id=1)
+    assert fundamentals._period_end(f) == date(2026, 6, 30)
+
+
+def test_repair_period_ends_fixes_stored_facts_and_leaves_good_ones(session, inst):
+    src = Source(url="file:///x", type="local", tier=2)
+    session.add(src); session.flush()
+    def add(metric, period, end):
+        f = Fact(instrument_id=inst.id, source_id=src.id, metric=metric, value=1.0, unit="percent", period=period, period_end=end)
+        session.add(f); return f
+    bad = add("operating_margin", "Q1 FY27", date(2027, 3, 31))
+    good = add("operating_margin", "Q2FY27", date(2026, 9, 30))
+    odd = add("operating_margin", "latest", date(2026, 6, 30))          # label unreadable: left alone
+    session.flush()
+    assert fundamentals.repair_period_ends(session) == 1
+    assert bad.period_end == date(2026, 6, 30) and good.period_end == date(2026, 9, 30) and odd.period_end == date(2026, 6, 30)
+    assert fundamentals.repair_period_ends(session) == 0               # safe to repeat
