@@ -100,6 +100,8 @@ def compute_metrics(rows: list[tuple[date, float, float | None]]) -> dict[str, f
         out["price_vs_sma50"] = (last / (sum(closes[-50:]) / 50) - 1) * 100
     if len(closes) >= 64:
         out["momentum_3m"] = (last / closes[-64] - 1) * 100
+    if len(closes) >= 253:      # 12-month return leaving out the latest month (21 trading days)
+        out["momentum_12m_skip_1m"] = (closes[-22] / closes[-253] - 1) * 100
     rsi = _rsi(closes)
     if rsi is not None:
         out["rsi14"] = rsi

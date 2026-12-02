@@ -539,8 +539,10 @@ def main(argv: list[str] | None = None, *, session_factory: Callable[[], Session
         print(f"period end dates fixed on {n} facts")
     elif args.command == "rescore":
         from ier.rescore import rescore_all
+        from ier.tools import exchange_filings
+        local_dir = exchange_filings.load_config().get("local_dir") or None
         with factory() as s:
-            n = rescore_all(s)
+            n = rescore_all(s, local_dir=local_dir)
             s.commit()
         print(f"scores and signals refreshed for {n} companies")
     elif args.command == "derive-facts":

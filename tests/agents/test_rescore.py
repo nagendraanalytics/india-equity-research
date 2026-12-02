@@ -53,3 +53,17 @@ def test_only_the_newest_scorecard_of_each_company_is_rescored(session, monkeypa
     assert rescore.rescore_all(session) == 1
     session.refresh(old)
     assert old.long_term_score == 71.0
+
+
+def test_rescore_refreshes_price_indicators_first_when_given_the_price_folder(session, monkeypatch):
+    inst, card = _card(session, date(2026, 12, 2))
+    seen = []
+    monkeypatch.setattr(rescore, "extract_technicals", lambda s, iid, isin, d: seen.append((iid, isin, d)) or {})
+    rr = RuleResult(sub_scores={}, long_term=50.0, short_term=50.0, red_flags=[], rules_version="v")
+    monkeypatch.setattr(rescore, "evaluate", lambda iid, path, s, **kw: rr)
+    monkeypatch.setattr(rescore, "rules_path_for", lambda s, iid: None)
+    rescore.rescore_all(session, local_dir="/prices")
+    assert seen == [(inst.id, "INE068V01023", "/prices")]
+    seen.clear()
+    rescore.rescore_all(session)                                             # no folder: nothing to refresh
+    assert seen == []

@@ -5,6 +5,7 @@ const PLAIN: Record<string, string> = {
   sma50_vs_sma200: "50-day vs 200-day average",
   usfda_observations: "USFDA observations",
   momentum_3m: "3-month momentum",
+  momentum_12m_skip_1m: "12-month momentum (latest month left out)",
   rsi14: "RSI (14-day)",
   pe_ratio: "Price to earnings (P/E)",
   profit_growth: "Profit growth (year on year)",

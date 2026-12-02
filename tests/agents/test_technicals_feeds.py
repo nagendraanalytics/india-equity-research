@@ -108,3 +108,10 @@ def test_social_items_are_marked_unverified_and_no_folder_is_empty(session, fold
     v = analyse_feed(session, ISIN, "social", "r1", str(root))
     assert v.items and v.items[0]["verified"] is False
     assert analyse_feed(session, ISIN, "social", "r1", None).items == []
+
+
+def test_twelve_month_momentum_skipping_the_latest_month():
+    rows = [(date(2026, 1, 1) + timedelta(days=i), 100.0 + i, 1000.0) for i in range(260)]
+    m = compute_metrics(rows)
+    assert m["momentum_12m_skip_1m"] == pytest.approx((338.0 / 107.0 - 1) * 100, abs=1e-3)
+    assert "momentum_12m_skip_1m" not in compute_metrics(rows[:200])       # needs 253 days of prices

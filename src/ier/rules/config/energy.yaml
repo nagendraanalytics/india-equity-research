@@ -1,4 +1,4 @@
-version: energy-2026.11.3
+version: energy-2026.11.4
 # Energy (oil, gas, consumable fuels).
 # Benchmarks are PLACEHOLDER, uncalibrated industry guesses; none of this has been backtested.
 # Metrics with no data score None and lower confidence rather than guessing.
@@ -50,14 +50,14 @@ rules:
     scale: 5.0       # wider range: 50 at the benchmark, +/-50 per 50 points (PLACEHOLDER, uncalibrated)
     comparison: higher_better
     benchmark: 10.0  # PLACEHOLDER, uncalibrated
-    weight: 1.0
+    weight: 0.25
     horizon: short
     sub_score: momentum
-  - metric: momentum_3m             # 
-    scale: 5.0       # wider range: 50 at the benchmark, +/-50 per 50 points (PLACEHOLDER, uncalibrated)
+  - metric: momentum_12m_skip_1m    # percent price change from 12 months to 1 month ago (the latest month is left out)
+    scale: 5.0       # wide range: 50 at the benchmark, +/-50 per 50 points (PLACEHOLDER, uncalibrated)
     comparison: higher_better
     benchmark: 10.0  # PLACEHOLDER, uncalibrated
-    weight: 1.0
+    weight: 1.0      # the one price indicator that tested well in the 2026-12-02 backtest
     horizon: short
     sub_score: momentum
   - metric: pe_ratio                # price / trailing four-quarter EPS, worked out from the last close

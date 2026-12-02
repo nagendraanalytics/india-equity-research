@@ -102,10 +102,10 @@ def test_missing_fact_lowers_confidence_not_score_to_zero(session):
 
 def test_rules_version_recorded(session, tmp_path):
     inst = make_instrument(session)
-    assert evaluate(inst.id, IT_RULES, session).rules_version == "it-2026.11.5"
+    assert evaluate(inst.id, IT_RULES, session).rules_version == "it-2026.11.6"
     # the version comes from the file being evaluated, not a constant
     other = tmp_path / "v.yaml"
-    other.write_text(IT_RULES.read_text().replace("it-2026.11.5", "custom-9"))
+    other.write_text(IT_RULES.read_text().replace("it-2026.11.6", "custom-9"))
     assert evaluate(inst.id, other, session).rules_version == "custom-9"
 
 
@@ -296,7 +296,7 @@ def test_technical_rules_in_every_sector_file_use_the_wider_scale():
     found = 0
     for f in cfg_dir.glob("*.yaml"):
         for rule in (yaml.safe_load(f.read_text(encoding="utf-8")) or {}).get("rules", []):
-            if rule["metric"] in ("price_vs_sma200", "momentum_3m"):
+            if rule["metric"] in ("price_vs_sma200", "momentum_12m_skip_1m"):
                 found += 1
                 assert rule.get("scale") == 5.0, f"{f.name}: {rule['metric']}"
     assert found == 20

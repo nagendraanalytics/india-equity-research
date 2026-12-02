@@ -1,4 +1,4 @@
-version: it-2026.11.5
+version: it-2026.11.6
 # Benchmarks below are PLACEHOLDER, uncalibrated industry medians.
 # Valuation (pe_ratio) is worked out from the last close and EPS. sector_tailwind is scored
 # from a sector_tailwind Fact if one exists, else from the sector agent's tailwind_input
@@ -45,14 +45,14 @@ rules:
     scale: 5.0       # wider range: 50 at the benchmark, +/-50 per 50 points (PLACEHOLDER, uncalibrated)
     comparison: higher_better
     benchmark: 10.0  # PLACEHOLDER, uncalibrated (the score scale needs a non-zero benchmark)
-    weight: 1.0
+    weight: 0.25
     horizon: short
     sub_score: momentum
-  - metric: momentum_3m             # percent price change over about 3 months
-    scale: 5.0       # wider range: 50 at the benchmark, +/-50 per 50 points (PLACEHOLDER, uncalibrated)
+  - metric: momentum_12m_skip_1m    # percent price change from 12 months to 1 month ago (the latest month is left out)
+    scale: 5.0       # wide range: 50 at the benchmark, +/-50 per 50 points (PLACEHOLDER, uncalibrated)
     comparison: higher_better
     benchmark: 10.0  # PLACEHOLDER, uncalibrated
-    weight: 1.0
+    weight: 1.0      # the one price indicator that tested well in the 2026-12-02 backtest
     horizon: short
     sub_score: momentum
   - metric: pe_ratio                # price / trailing four-quarter EPS, worked out from the last close
