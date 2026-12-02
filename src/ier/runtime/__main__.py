@@ -332,6 +332,14 @@ def _parser() -> argparse.ArgumentParser:
     ps = sub.add_parser("price-scores", help="score every company from its price file (no LLM, no filings)")
     ps.add_argument("--sector", default=None, help="one macro sector (default: all)")
     ps.add_argument("--local-dir", default=None, help="folder holding <ISIN>/prices__nse__*.csv (default: config local_dir)")
+    bk = sub.add_parser("backtest", help="Time Machine: did high price-based scores go on to beat low ones? (no LLM, read-only)")
+    bk.add_argument("--local-dir", default=None, help="folder holding <ISIN>/prices__nse__*.csv (default: config local_dir)")
+    bk.add_argument("--which", choices=("short", "long"), default="short", help="which composite score to test (default: short)")
+    bk.add_argument("--horizons", default="21,63", help="trading days ahead to measure, comma separated (default: 21,63)")
+    bk.add_argument("--step", type=int, default=21, help="trading days between scoring dates (default: 21)")
+    bk.add_argument("--buckets", type=int, default=5, help="equal score groups (default: 5)")
+    bk.add_argument("--min-bars", type=int, default=200, help="price history a company needs before its first scoring date (default: 200)")
+    bk.add_argument("--min-names", type=int, default=20, help="skip dates with fewer scored companies (default: 20)")
     sub.add_parser("send-digest", help="WhatsApp each opted-in person what changed on their watchlist (once a day)")
     se = sub.add_parser("send-email-digest", help="email each opted-in person their watchlist summary (morning or evening)")
     se.add_argument("--slot", choices=("morning", "evening"), required=True)
@@ -448,6 +456,41 @@ def main(argv: list[str] | None = None, *, session_factory: Callable[[], Session
             res = price_scores.score_all(s, local_dir, args.sector)
             s.commit()
         print(f"scored {res.scored} companies from prices; {res.no_prices} have no price file")
+    elif args.command == "backtest":
+        from ier.algos import backtest as bt
+        from ier.algos.config import load_algo_config
+        from ier.algos.series import load_index_bars, load_price_bars
+        from ier.db.models import Instrument
+        from ier.tools import exchange_filings
+        local_dir = args.local_dir or exchange_filings.load_config().get("local_dir")
+        if not local_dir:
+            sys.exit("error: pass --local-dir or set local_dir in src/ier/tools/config/exchange_filings.yaml")
+        try:
+            horizons = tuple(int(x) for x in args.horizons.split(",") if x.strip())
+        except ValueError:
+            sys.exit("error: --horizons must be whole numbers like 21,63")
+        cfg = load_algo_config()
+        bars, index = {}, {}
+        with factory() as s:
+            cache: dict[str, list] = {}
+            for inst in s.scalars(select(Instrument).order_by(Instrument.id)).all():
+                b, _ = load_price_bars(inst.isin, local_dir)
+                if not b:
+                    continue
+                bars[inst.isin] = b
+                sid = cfg["sector_index"].get(inst.macro_sector) if inst.macro_sector else None
+                if sid:
+                    if sid not in cache:
+                        cache[sid] = load_index_bars(s, sid)
+                    index[inst.isin] = cache[sid]
+        if not bars:
+            sys.exit("error: no price files found")
+        depth = sorted(len(v) for v in bars.values())
+        print(f"{len(bars)} companies with prices; history {depth[0]} to {depth[-1]} trading days "
+              f"(median {depth[len(depth) // 2]}); testing the {args.which}-term score")
+        res = bt.backtest(bars, horizons=horizons, step=args.step, n_buckets=args.buckets,
+                          min_bars=args.min_bars, min_names=args.min_names, which=args.which, index_bars=index)
+        print(bt.format_report(res, step=args.step))
     elif args.command == "send-digest":
         from ier import digest
         send = digest.sender_from_env()
