@@ -801,6 +801,26 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
                 "missing": [{"metric": m} for m in res.missing], "notes": res.notes,
                 "changes": changes}
 
+    @app.get("/stocks/{isin}/chart", response_model=S.ChartOut)
+    def stock_chart(isin: str, points: int = Query(252, ge=20, le=756), s: Session = Depends(db)):
+        """Closing price with its 50- and 200-day averages, and daily volume, for the company page."""
+        from ier.algos._common import P, S as Ser
+        from ier.algos.maths import sma_series
+        instrument_or_404(s, isin)
+        local_dir = cfg.get("local_dir", load_filings_config().get("local_dir"))
+        bars, _ = load_price_bars(isin, local_dir or None)
+        if not bars:
+            return {"dates": [], "panels": [], "markers": [], "caption": "needs daily prices", "as_of": None}
+        closes = [b.close for b in bars]
+        k = min(points, len(bars))
+        tail = lambda xs: [None if v is None else round(float(v), 2) for v in xs[-k:]]
+        panels = [P("Price", "price", [Ser("Close", tail(closes)),
+                                       Ser("50-day average", tail(sma_series(closes, 50)), "dashed"),
+                                       Ser("200-day average", tail(sma_series(closes, 200)), "dashed")]),
+                  P("Volume", "bars", [Ser("Volume", [b.volume for b in bars][-k:], "bar")])]
+        return {"dates": [b.day.isoformat() for b in bars][-k:], "panels": panels, "markers": [],
+                "caption": f"Closing price, last {k} trading days", "as_of": bars[-1].day.isoformat()}
+
     @app.get("/stocks/{isin}/invalidation", response_model=S.InvalidationOut)
     def stock_invalidation(isin: str, s: Session = Depends(db)):
         """Where each view would stop holding: a price review level and the long-term strengths to watch."""

@@ -51,3 +51,20 @@ def test_invalidation_without_a_price_file_still_answers_for_the_long_term(make_
         body = c.get(f"/stocks/{w['isin_a']}/invalidation").json()
     assert body["price"]["status"] == "no_data" and body["price"]["review_level"] is None
     assert body["long_term"]
+
+
+def test_price_chart_has_close_and_both_averages_plus_volume(make_app, factory, tmp_path):
+    w = world(factory)
+    _prices(tmp_path, w["isin_a"], [100 + i * 0.5 for i in range(300)])
+    with TestClient(make_app(config={"local_dir": str(tmp_path)})) as c:
+        body = c.get(f"/stocks/{w['isin_a']}/chart?points=120").json()
+        empty = c.get(f"/stocks/{w['isin_c']}/chart").json()
+        assert c.get("/stocks/INE0000NOPE0/chart").status_code == 404
+    assert len(body["dates"]) == 120
+    price = body["panels"][0]
+    assert price["kind"] == "price"
+    assert [s["name"] for s in price["series"]] == ["Close", "50-day average", "200-day average"]
+    assert all(len(s["values"]) == 120 for p in body["panels"] for s in p["series"])
+    assert price["series"][2]["values"][-1] is not None           # 300 bars is enough for a 200-day average
+    assert body["panels"][1]["kind"] == "bars"
+    assert empty["panels"] == [] and "price" in empty["caption"]

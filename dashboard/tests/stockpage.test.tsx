@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import { StockView } from "../components/StockView";
@@ -64,7 +65,7 @@ describe("company page for a first-time reader", () => {
 
   it("tells the story of the company in plain words above the detail", async () => {
     installFetch({ [`GET /stocks/${STOCK.isin}`]: STOCK, [`GET /stocks/${STOCK.isin}/history`]: HISTORY, "GET /watchlist": { items: [] },
-      [`GET /stocks/${STOCK.isin}/algos`]: { isin: STOCK.isin, items: [] }, "GET /algos": { families: [], algos: [] } });
+      [`GET /stocks/${STOCK.isin}/algos`]: { isin: STOCK.isin, items: [], composite: null, rules: { long: null, short: null }, with_algorithms: { long: null, short: null, weight: 0 } }, "GET /algos": { families: [], algos: [] } });
     render(<StockView isin={STOCK.isin} />);
     const story = await screen.findByTestId("company-story");
     expect(within(story).getByRole("heading", { name: "In plain words" })).toBeInTheDocument();
@@ -107,6 +108,29 @@ describe("what moves this score", () => {
     render(<StockView isin="INE000A01011" />);
     await screen.findByTestId("verdict");
     expect(screen.queryByTestId("drivers")).not.toBeInTheDocument();
+  });
+});
+
+const CHART = { dates: ["2026-11-27", "2026-11-28", "2026-11-29", "2026-11-30"], markers: [], as_of: "2026-11-30",
+  caption: "Closing price, last 4 trading days",
+  panels: [{ title: "Price", kind: "price", y_bands: [], series: [
+    { name: "Close", values: [100, 102, 101, 105], style: "line" }, { name: "50-day average", values: [null, null, 100, 101], style: "dashed" }] }] };
+
+describe("price chart on the company page", () => {
+  it("shows the price chart up front, not only inside the evidence box, and lets the reader change the range", async () => {
+    const { log } = installFetch({ ...routes(), "GET /stocks/INE000A01011/chart": CHART });
+    render(<StockView isin="INE000A01011" />);
+    const box = await screen.findByTestId("stock-chart");
+    expect(box.closest("details")).toBeNull();
+    expect(await within(box).findByRole("img", { name: /closing price/i })).toBeInTheDocument();
+    await userEvent.click(within(box).getByRole("button", { name: "3 years" }));
+    expect(log.some((l) => l.includes("/chart?points=756"))).toBe(true);
+  });
+
+  it("says so when there is no price history yet", async () => {
+    installFetch({ ...routes(), "GET /stocks/INE000A01011/chart": { dates: [], panels: [], markers: [], caption: "needs daily prices", as_of: null } });
+    render(<StockView isin="INE000A01011" />);
+    expect(await within(await screen.findByTestId("stock-chart")).findByText(/needs daily prices/i)).toBeInTheDocument();
   });
 });
 
