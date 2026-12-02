@@ -73,3 +73,19 @@ def latest_composites(session: Session, cfg: dict) -> dict[int, Composite]:
     enabled = cfg.get("enabled_families")
     algos = [a for a in all_algorithms() if not enabled or a.family in enabled]
     return {i: compute_composite(res, algos, cfg.get("composite_weights")) for i, res in by_inst.items()}
+
+
+def eps_quarters(session: Session, instrument_id: int, as_of: date) -> list[tuple[date, float]]:
+    """Quarterly EPS (period_end, rupees per share), oldest first: only figures public by `as_of`
+    (no stated filing date counts as public), one per quarter, conflicting figures left out."""
+    from ier.db.models import Fact
+    rows = session.execute(
+        select(Fact.period_end, Fact.value).where(
+            Fact.instrument_id == instrument_id, Fact.metric == "eps", Fact.period_end.is_not(None),
+            Fact.conflict.is_(False),
+            (Fact.available_from.is_(None)) | (Fact.available_from <= as_of))
+        .order_by(Fact.period_end, Fact.id)).all()
+    out: dict[date, float] = {}
+    for end, value in rows:
+        out.setdefault(end, float(value))
+    return sorted(out.items())

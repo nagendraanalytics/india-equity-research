@@ -27,6 +27,8 @@ class Ctx:
     peer_momentum: dict[str, float] | None = None
     isin: str = ""
     cfg: dict[str, Any] = field(default_factory=dict)
+    # quarterly EPS (period_end, rupees per share), oldest first, only figures public by the run date
+    eps_q: list[tuple[date, float]] | None = None
 
 
 # ChartSpec: {"dates": [str], "panels": [Panel], "markers": [{"day","label"}], "caption": str}

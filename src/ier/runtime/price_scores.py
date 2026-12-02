@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from ier.algos.config import load_algo_config
 from ier.algos.runner import run_algorithms
 from ier.algos.series import load_index_bars, load_price_bars
-from ier.algos.store import peer_momentum, save_results
+from ier.algos.store import eps_quarters, peer_momentum, save_results
 from ier.db.models import Instrument, SeriesPoint
 from ier.universe.market_index import equal_weight_index
 
@@ -49,7 +49,8 @@ def score_all(session: Session, local_dir: str, macro_sector: str | None = None,
             results = run_algorithms(
                 bars, inst.isin, cfg, today=today or date.today(),
                 index_bars=load_index_bars(session, index_id) if index_id else None,
-                peer_momentum=peers.get(macro))
+                peer_momentum=peers.get(macro),
+                eps_q=eps_quarters(session, inst.id, today or date.today()))
             save_results(session, inst.id, bars[-1].day, results, None, run_id)
         last = bars[-1]
         inst.last_close, inst.price_asof = last.close, last.day

@@ -18,7 +18,8 @@ def load_all() -> None:
 
 
 def run_algorithms(bars: list[Bar], isin: str, cfg: dict, *, index_bars: list[Bar] | None = None,
-                   peer_momentum: dict[str, float] | None = None, today: date) -> dict[str, AlgoResult]:
+                   peer_momentum: dict[str, float] | None = None, eps_q: list | None = None,
+                   today: date) -> dict[str, AlgoResult]:
     load_all()
     enabled = cfg.get("enabled_families")
     algos = [a for a in all_algorithms() if not enabled or a.family in enabled]
@@ -27,7 +28,7 @@ def run_algorithms(bars: list[Bar], isin: str, cfg: dict, *, index_bars: list[Ba
     last = bars[-1].day
     if (today - last).days > int(cfg.get("max_stale_days", 10)):
         return {a.id: AlgoResult(None, None, f"prices stale (last {last.isoformat()})") for a in algos}
-    ctx = Ctx(bars=bars, index_bars=index_bars, peer_momentum=peer_momentum, isin=isin, cfg=cfg)
+    ctx = Ctx(bars=bars, index_bars=index_bars, peer_momentum=peer_momentum, isin=isin, cfg=cfg, eps_q=eps_q)
     out: dict[str, AlgoResult] = {}
     for a in algos:
         try:

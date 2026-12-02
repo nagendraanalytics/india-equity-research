@@ -110,3 +110,37 @@ def test_migration_0012_up_and_down():
         with admin.connect() as c:
             c.execute(text(f'DROP DATABASE IF EXISTS "{scratch}" WITH (FORCE)'))
         admin.dispose()
+
+
+def test_eps_quarters_use_only_public_deduplicated_figures(session):
+    from datetime import timedelta
+    from ier.algos.store import eps_quarters
+    from ier.db.models import Fact, Source
+    i = _inst(session, isin="INE009A01099")
+    src = Source(url="u", type="api", tier=2)
+    session.add(src)
+    session.flush()
+
+    def fact(period_end, value, avail, metric="eps", conflict=False):
+        session.add(Fact(instrument_id=i.id, source_id=src.id, metric=metric, value=value, unit="inr",
+                         period=period_end.isoformat(), period_end=period_end, available_from=avail, conflict=conflict))
+    today = date(2026, 12, 1)
+    fact(date(2026, 6, 30), 5.0, date(2026, 8, 1))
+    fact(date(2026, 9, 30), 6.0, date(2026, 11, 5))
+    fact(date(2026, 12, 31), 9.0, today + timedelta(days=60))        # not public yet
+    fact(date(2026, 3, 31), 4.0, None)                                  # no filing date stated: used
+    fact(date(2026, 3, 31), 99.0, None, conflict=True)                  # conflicting: ignored
+    fact(date(2026, 9, 30), 1.0, date(2026, 11, 5), metric="revenue")  # other metric: ignored
+    session.flush()
+    assert eps_quarters(session, i.id, today) == [
+        (date(2026, 3, 31), 4.0), (date(2026, 6, 30), 5.0), (date(2026, 9, 30), 6.0)]
+
+
+def test_run_algorithms_passes_eps_through():
+    from datetime import timedelta
+    from ier.algos.core import Bar
+    from ier.algos.runner import run_algorithms
+    bars = [Bar(date(2026, 11, 1) + timedelta(days=i), 200.0, 1) for i in range(30)]
+    eps = [(date(2025, 12, 31), 5.0), (date(2026, 3, 31), 5.0), (date(2026, 6, 30), 5.0), (date(2026, 9, 30), 5.0)]
+    res = run_algorithms(bars, "X", {}, today=date(2026, 11, 30), eps_q=eps)
+    assert res["pe_ratio"].value == 10.0
