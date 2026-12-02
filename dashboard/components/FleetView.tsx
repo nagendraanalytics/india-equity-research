@@ -134,7 +134,7 @@ export function FleetView({ pollMs = FLEET_POLL_MS }: { pollMs?: number }) {
           <div className="panel"><h2>Activity charts unavailable</h2>
             <p className="error" role="alert">The API did not return /agents/metrics ({metricsErr}). Restart the API from the latest code.</p></div>
         )}
-        <div className="panel"><h2>Highest cost today</h2><HBars title="Cost today, top 10 agents" rows={costly} color="#b4aaff" /></div>
+        <div className="panel"><h2>Most tokens used today</h2><HBars title="Tokens used today, top 10 agents" rows={costly} color="#b4aaff" /></div>
       </div>
 
       <div className="fl-map">
@@ -151,12 +151,12 @@ export function FleetView({ pollMs = FLEET_POLL_MS }: { pollMs?: number }) {
 
       <div className="fleet-body">
         <div className="vlist" role="list" aria-label="Agents" onScroll={(e) => setScroll(e.currentTarget.scrollTop)} data-testid="fleet-list">
-          <div className="vrow vhead" role="presentation"><span>ID</span><span>Agent</span><span>Tier</span><span>Status</span><span>Cost</span></div>
+          <div className="vrow vhead" role="presentation"><span>ID</span><span>Agent</span><span>Tier</span><span>Status</span><span>Tokens today</span></div>
           <div style={{ height: first * ROW_H }} />
           {shown.map((a) => (
             <div key={a.id} role="listitem" className={`vrow${a.id === sel ? " sel" : ""}`} onClick={() => setSel(a.id)} data-testid={`fleet-row-${a.id}`}>
               <span className="muted">#{a.id}</span><span title={a.name}>{a.name}</span><span className="muted">{tierLabel(a.tier)}</span>
-              <span><span className={`badge status status-${a.status}`}>{a.status}</span></span><span>{a.cost.toFixed(2)}</span>
+              <span><span className={`badge status status-${a.status}`}>{a.status}</span></span><span>{Math.round(a.cost).toLocaleString()}</span>
             </div>
           ))}
           <div style={{ height: Math.max(0, rows.length - last) * ROW_H }} />
@@ -171,7 +171,7 @@ export function FleetView({ pollMs = FLEET_POLL_MS }: { pollMs?: number }) {
                 <dt>Status</dt><dd><span className={`badge status status-${picked.status}`}>{picked.status}</span></dd>
                 <dt>Task</dt><dd>{picked.task ?? "none"}</dd>
                 <dt>Parent</dt><dd>{picked.parent || "none"}</dd>
-                <dt>Cost today</dt><dd>{picked.cost.toFixed(2)}</dd>
+                <dt>Tokens today</dt><dd>{Math.round(picked.cost).toLocaleString()}</dd>
                 <dt>Last run</dt><dd>{picked.lastRun ?? "never"}</dd>
               </dl>
               {picked.tier === 5 ? <p><Link href={`/company/${picked.id}`}>Open company agents</Link></p> : null}
