@@ -32,12 +32,13 @@ HOST = "nsearchives.nseindia.com"
 URL = "https://" + HOST + "/products/content/sec_bhavdata_full_{ddmmyyyy}.csv"
 IST = timezone(timedelta(hours=5, minutes=30))
 DEFAULTS = {
-    "days": 400,                  # calendar days of history for a company with none (200-day average needs ~290)
+    "days": 1100,                # calendar days of history (about 3 years; the 200-day average needs ~290 trading days)
     "min_gap_seconds": 0.6,       # PLACEHOLDER: polite gap between requests
     "publish_after": "18:30",     # PLACEHOLDER: IST time after which the day's file is normally out
     "user_agent": "india-equity-research/1.0 (personal research; read-only)",
     "timeout_seconds": 30,
 }
+BACKFILL_SLACK_DAYS = 7
 Row = tuple  # (date, open, high, low, close, volume)
 
 
@@ -196,8 +197,15 @@ def update_prices(session, client: NseClient, cfg: dict, local_dir: str, *, now:
     hist = {s: read_history(local_dir, isin) for s, isin in inst.items()}
     need: dict[str, list[date]] = {}
     for s, h in hist.items():
-        start = max(h) + timedelta(days=1) if h else end - timedelta(days=span)
-        need[s] = trading_days(start, end)
+        floor = end - timedelta(days=span)
+        if not h:
+            need[s] = trading_days(floor, end)
+            continue
+        newer = trading_days(max(h) + timedelta(days=1), end)
+        # A longer span than the stored history reaches back for the older days too. The slack stops
+        # a holiday just inside the window from being re-requested on every run.
+        older = trading_days(floor, min(h) - timedelta(days=1)) if min(h) - floor > timedelta(days=BACKFILL_SLACK_DAYS) else []
+        need[s] = older + newer
     fresh: dict[str, dict[date, Row]] = {s: {} for s in inst}
     for day in sorted({d for ds in need.values() for d in ds}):
         wanted = {s for s, ds in need.items() if day in ds}

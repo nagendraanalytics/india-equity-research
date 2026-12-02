@@ -122,3 +122,20 @@ def test_cli_prints_one_line_per_company_and_flags_unknown_symbols(session, tmp_
     assert "WIPRO" in out and "not in the instruments table" in out
     with pytest.raises(SystemExit, match="at least 5"):
         _nse_prices(Namespace(symbols=None, days=None, loop=1.0), lambda: session)
+
+
+def test_a_longer_span_backfills_older_days_once_and_then_stays_quiet(session, tmp_path):
+    session.add_all([Instrument(isin=INFY, nse_code="INFY", name="Infosys"), Instrument(isin=TCS, nse_code="TCS", name="TCS")])
+    session.flush()
+    nse.update_prices(session, client(), nse.DEFAULTS, str(tmp_path), now=NOW, days=14)           # a short history first
+    log: list[str] = []
+    res = nse.update_prices(session, client(log=log), nse.DEFAULTS, str(tmp_path), now=NOW, days=60)
+    assert {r["status"] for r in res} == {"written"}
+    days = sorted(datetime.strptime(p.rsplit("_", 1)[1].split(".")[0], "%d%m%Y").date() for p in log)
+    assert days and days[-1] < date(2026, 11, 6) and days[0] >= date(2026, 9, 21)                  # only older days were fetched
+    rows = parse_prices((tmp_path / INFY / "prices__nse__2026-11-20.csv").read_text())
+    assert rows[0][0] <= date(2026, 9, 25) and rows[-1][0] == date(2026, 11, 20) and len(rows) > 40
+
+    log.clear()
+    again = nse.update_prices(session, client(log=log), nse.DEFAULTS, str(tmp_path), now=NOW, days=60)
+    assert {r["status"] for r in again} == {"current"} and log == []                               # no repeat downloads
