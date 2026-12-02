@@ -68,3 +68,14 @@ def test_price_chart_has_close_and_both_averages_plus_volume(make_app, factory, 
     assert price["series"][2]["values"][-1] is not None           # 300 bars is enough for a 200-day average
     assert body["panels"][1]["kind"] == "bars"
     assert empty["panels"] == [] and "price" in empty["caption"]
+
+
+def test_price_read_endpoint_gives_plain_lines(make_app, factory, tmp_path):
+    w = world(factory)
+    _prices(tmp_path, w["isin_a"], [100 + i * 0.5 for i in range(300)])
+    with TestClient(make_app(config={"local_dir": str(tmp_path)})) as c:
+        body = c.get(f"/stocks/{w['isin_a']}/price-read").json()
+        none = c.get(f"/stocks/{w['isin_c']}/price-read").json()
+        assert c.get("/stocks/INE0000NOPE0/price-read").status_code == 404
+    assert body["status"] == "ok" and body["trend"]["state"] == "up" and body["lines"]
+    assert none["status"] == "no_data" and none["lines"] == []

@@ -16,6 +16,7 @@ import { CorporatePanel } from "./CorporatePanel";
 import { DriversPanel } from "./DriversPanel";
 import { InvalidationPanel } from "./InvalidationPanel";
 import { StockChart } from "./StockChart";
+import { PriceRead } from "./PriceRead";
 import { Freshness } from "./Freshness";
 import { ErrorBox, Loading, RatingBadge, Value, fmt } from "./ui";
 
@@ -82,6 +83,7 @@ export function StockView({ isin }: { isin: string }) {
       </div>
       <p className="label-banner">{s.label}</p>
       <StockChart isin={isin} />
+      <PriceRead isin={isin} />
       <article className="sb-card co-story" data-testid="company-story" aria-labelledby="co-story-h">
         <h2 id="co-story-h">In plain words</h2>
         {companyNarrative(s, hist.state === "ok" ? hist.data.items : []).map((p, i) => <p key={i}>{p}</p>)}

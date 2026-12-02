@@ -821,6 +821,15 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
         return {"dates": [b.day.isoformat() for b in bars][-k:], "panels": panels, "markers": [],
                 "caption": f"Closing price, last {k} trading days", "as_of": bars[-1].day.isoformat()}
 
+    @app.get("/stocks/{isin}/price-read", response_model=S.PriceReadOut)
+    def stock_price_read(isin: str, s: Session = Depends(db)):
+        """The share's price history in plain words: trend, returns, 52-week range, bumpiness, volume."""
+        from ier.price_read import price_read
+        instrument_or_404(s, isin)
+        local_dir = cfg.get("local_dir", load_filings_config().get("local_dir"))
+        bars, _ = load_price_bars(isin, local_dir or None)
+        return {"isin": isin, **price_read(bars)}
+
     @app.get("/stocks/{isin}/invalidation", response_model=S.InvalidationOut)
     def stock_invalidation(isin: str, s: Session = Depends(db)):
         """Where each view would stop holding: a price review level and the long-term strengths to watch."""

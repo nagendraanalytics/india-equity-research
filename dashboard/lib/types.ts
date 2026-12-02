@@ -170,6 +170,11 @@ export interface InvalidationResponse {
   red_flags: Array<{ metric: string; rule: string; threshold: number; value: number | null; triggered: boolean }>;
 }
 
+export interface PriceReadResponse {
+  isin: string; label: string; as_of: string | null; close: number | null; status: "ok" | "short_history" | "no_data";
+  returns: Record<"1m" | "3m" | "6m" | "1y", number | null>; lines: string[]; note: string; drawdown_pct: number | null;
+}
+
 export interface CorporateResponse {
   isin: string; status: string;
   links: Array<{ relation: string; related_name: string; ownership_pct: number | null; note: string | null; source_url: string | null }>;

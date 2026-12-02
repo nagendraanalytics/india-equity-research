@@ -623,3 +623,19 @@ class InvalidationOut(BaseModel):
     long_term: list[InvStrength]
     red_flags: list[InvFlag]
     label: str = SIGNAL_LABEL
+
+
+class PriceReadOut(BaseModel):
+    isin: str
+    as_of: str | None
+    close: float | None
+    status: str                          # ok | short_history | no_data
+    trend: dict[str, Any] | None
+    returns: dict[str, float | None]
+    range: dict[str, Any] | None
+    drawdown_pct: float | None
+    volatility: dict[str, Any] | None
+    volume: dict[str, Any] | None
+    lines: list[str]
+    note: str
+    label: str = SIGNAL_LABEL

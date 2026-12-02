@@ -134,6 +134,36 @@ describe("price chart on the company page", () => {
   });
 });
 
+const READ = { isin: "INE000A01011", label: "x", as_of: "2026-11-30", close: 105, status: "ok", note: "",
+  trend: { state: "up", text: "The price is above its 50-day and 200-day averages, a steady uptrend." },
+  returns: { "1m": 4.2, "3m": 9.1, "6m": null, "1y": 22.5 }, range: null, drawdown_pct: -3.1, volatility: null, volume: null,
+  lines: ["The price is above its 50-day and 200-day averages, a steady uptrend.", "Change over 1 month +4.2%, 3 months +9.1%, 1 year +22.5%."] };
+
+describe("price read on the company page", () => {
+  it("lists the plain-words lines and a returns strip", async () => {
+    installFetch({ ...routes(), "GET /stocks/INE000A01011/price-read": READ });
+    render(<StockView isin="INE000A01011" />);
+    const box = await screen.findByTestId("price-read");
+    expect(box).toHaveTextContent(/steady uptrend/i);
+    expect(within(box).getByTestId("pr-returns")).toHaveTextContent(/1 month.*\+4\.2%/);
+    expect(within(box).getByTestId("pr-returns")).toHaveTextContent(/1 year.*\+22\.5%/);
+    expect(within(box).queryByText(/6 months/)).not.toBeInTheDocument();
+  });
+
+  it("shows the note instead when history is short, and hides when nothing loads", async () => {
+    installFetch({ ...routes(), "GET /stocks/INE000A01011/price-read": { ...READ, status: "short_history", trend: null, lines: ["Change over 1 month +4.2%."], note: "Only 30 daily prices; need 200 for the 200-day average and a full trend read." } });
+    render(<StockView isin="INE000A01011" />);
+    expect(await screen.findByTestId("price-read")).toHaveTextContent(/need 200/i);
+  });
+
+  it("stays out of the way when it cannot be loaded", async () => {
+    installFetch(routes());
+    render(<StockView isin="INE000A01011" />);
+    await screen.findByTestId("verdict");
+    expect(screen.queryByTestId("price-read")).not.toBeInTheDocument();
+  });
+});
+
 const INVAL = {
   isin: "INE000A01011", label: "x",
   price: { as_of: "2026-11-30", close: 1520.5, levels: [], status: "above", note: "The short-term view weakens if the price closes below the 50-day average (1,480.00), 2.7% under the last close.",
