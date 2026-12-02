@@ -639,3 +639,37 @@ class PriceReadOut(BaseModel):
     lines: list[str]
     note: str
     label: str = SIGNAL_LABEL
+
+
+class PlanPick(BaseModel):
+    isin: str
+    name: str
+    sector: str
+    price: float
+    shares: int
+    amount: float
+    weight_pct: float
+    long_term_score: float
+    confidence: str
+    reasons: list[str] = []
+    cautions: list[str] = []
+
+
+class PlanSector(BaseModel):
+    sector: str
+    candidates: int
+    picked: int
+    note: str
+
+
+class PlanOut(BaseModel):
+    label: str
+    amount: float
+    cash_reserved: float
+    investable: float
+    invested: float
+    cash_left: float
+    picks: list[PlanPick]
+    sectors: list[PlanSector]
+    notes: list[str]
+    filters: list[str]

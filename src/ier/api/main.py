@@ -823,6 +823,41 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
         return {"dates": [b.day.isoformat() for b in bars][-k:], "panels": panels, "markers": [],
                 "caption": f"Closing price, last {k} trading days", "as_of": bars[-1].day.isoformat()}
 
+    @app.get("/plan", response_model=S.PlanOut)
+    def plan(amount: float = Query(50000, ge=5000, le=100000000), per_sector: int = Query(2, ge=1, le=5),
+             cash_pct: float = Query(10, ge=0, le=50), s: Session = Depends(db)):
+        """A starting shortlist and split for a sum of money, from the stored research views only."""
+        from ier.plan import build_plan
+        from ier.price_read import price_read
+        q, _ = stock_rows(s)
+        q = q.where(or_(Instrument.status == "active", Instrument.status.is_(None)),
+                    Instrument.macro_sector.is_not(None), Instrument.last_close.is_not(None))
+        rows = s.execute(q).all()
+        ids = [r[0].id for r in rows if r.rating == "accumulate"]
+        pledge: dict[int, float] = {}
+        if ids:
+            for iid, val in s.execute(select(Fact.instrument_id, Fact.value).where(
+                    Fact.instrument_id.in_(ids), Fact.metric == "promoter_pledging", Fact.conflict.is_(False))
+                    .order_by(Fact.period_end.asc().nulls_first(), Fact.id)):
+                pledge[iid] = float(val)           # the latest period wins
+        local_dir = cfg.get("local_dir", load_filings_config().get("local_dir"))
+        cands = []
+        for r in rows:
+            i = r[0]
+            ret, near = None, False
+            if r.rating == "accumulate":
+                bars, _ = load_price_bars(i.isin, local_dir or None)
+                pr = price_read(bars) if bars else {}
+                ret = (pr.get("returns") or {}).get("1y")
+                near = any("at its 52-week high" in line for line in pr.get("lines") or [])
+            cands.append({"isin": i.isin, "name": i.name, "sector": i.macro_sector, "price": i.last_close,
+                          "rating": r.rating, "confidence": r.confidence, "long_score": r.long_term_score,
+                          "red_flags": list(r.red_flags or []), "pledging": pledge.get(i.id),
+                          "return_1y": ret, "near_high": near, "stale": fresh(r.run_date)["stale"],
+                          "reasons": list(r.reasons or [])})
+        sectors = sorted({c["sector"] for c in cands})
+        return build_plan(cands, amount, per_sector=per_sector, cash_pct=cash_pct, sectors=sectors)
+
     @app.get("/stocks/{isin}/price-read", response_model=S.PriceReadOut)
     def stock_price_read(isin: str, s: Session = Depends(db)):
         """The share's price history in plain words: trend, returns, 52-week range, bumpiness, volume."""

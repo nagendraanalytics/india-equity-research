@@ -1,0 +1,95 @@
+"""A starting allocation for a sum of money, built only from the stored research views.
+
+Human decides: this proposes a shortlist and a split, it never places anything. Pure function: the API
+gathers the candidate facts, this decides. Rules are PLACEHOLDERS, uncalibrated.
+"""
+from __future__ import annotations
+
+import math
+
+LABEL = "research shortlist — not an order or investment advice"
+MAX_PLEDGING = 5.0        # percent of promoter holding pledged; above this a company is left out
+RAN_UP_PCT = 50.0         # one-year gain at or above this, near the 52-week high, is a caution
+RAN_UP_WEIGHT = 0.5       # such a company gets half the normal share of the money
+OK_CONFIDENCE = ("high", "medium")
+
+
+def _clean(c: dict) -> bool:
+    return (c.get("rating") == "accumulate" and c.get("confidence") in OK_CONFIDENCE and not c.get("red_flags")
+            and not c.get("stale") and c.get("price") and c["price"] > 0 and c.get("long_score") is not None
+            and (c.get("pledging") is None or c["pledging"] <= MAX_PLEDGING))
+
+
+def _ran_up(c: dict) -> bool:
+    r = c.get("return_1y")
+    return bool(c.get("near_high") and r is not None and r >= RAN_UP_PCT)
+
+
+def _cautions(c: dict) -> list[str]:
+    out = []
+    if c.get("pledging") is None:
+        out.append("Promoter pledging was not checked for this company.")
+    if _ran_up(c):
+        out.append(f"The price has already risen {round(c['return_1y'])}% in a year and sits near its 52-week high, "
+                   "so it gets a smaller share; consider adding in parts.")
+    if c.get("confidence") == "medium":
+        out.append("Medium confidence: some data is missing or older.")
+    return out
+
+
+def build_plan(cands: list[dict], amount: float, per_sector: int = 2, cash_pct: float = 10.0,
+               sectors: list[str] | None = None) -> dict:
+    cash_reserved = round(amount * cash_pct / 100.0, 2)
+    investable = round(amount - cash_reserved, 2)
+    notes: list[str] = []
+    by_sector: dict[str, list[dict]] = {}
+    for c in cands:
+        if _clean(c) and c.get("sector"):
+            by_sector.setdefault(c["sector"], []).append(c)
+    names = list(sectors) if sectors else sorted(by_sector)
+    chosen: list[dict] = []
+    sector_rows = []
+    for sec in names:
+        pool = sorted(by_sector.get(sec, []), key=lambda c: (_ran_up(c), -c["long_score"], c["isin"]))
+        take = pool[:per_sector]
+        chosen.extend(take)
+        note = ""
+        if not pool:
+            note = "No company here passes the filters right now, so nothing is put in this sector."
+        elif len(take) < per_sector:
+            note = f"Only {len(take)} company passes the filters here; no one was added just to fill the slot."
+        sector_rows.append({"sector": sec, "candidates": len(pool), "picked": len(take), "note": note})
+
+    def split(group: list[dict]) -> dict[str, float]:
+        w = {c["isin"]: (RAN_UP_WEIGHT if _ran_up(c) else 1.0) for c in group}
+        tot = sum(w.values())
+        return {k: investable * v / tot for k, v in w.items()} if tot else {}
+
+    alloc = split(chosen)
+    dropped = [c for c in chosen if alloc[c["isin"]] < c["price"]]
+    for c in dropped:
+        notes.append(f"{c['name']} costs more than its share of the money ({c['price']:.0f} a share), so it was left out.")
+    chosen = [c for c in chosen if c not in dropped]
+    alloc = split(chosen)
+    picks = []
+    for c in chosen:
+        shares = int(math.floor(alloc[c["isin"]] / c["price"]))
+        if shares < 1:
+            continue
+        amt = round(shares * c["price"], 2)
+        picks.append({
+            "isin": c["isin"], "name": c["name"], "sector": c["sector"], "price": c["price"], "shares": shares,
+            "amount": amt, "weight_pct": 0.0, "long_term_score": c["long_score"], "confidence": c["confidence"],
+            "reasons": list(c.get("reasons") or []), "cautions": _cautions(c)})
+    invested = round(sum(p["amount"] for p in picks), 2)
+    for p in picks:
+        p["weight_pct"] = round(p["amount"] / amount * 100, 1) if amount else 0.0
+    if not picks:
+        notes.append("No company passes the filters (accumulate rating, medium or high confidence, no red flags, "
+                     "pledging at most 5%, recent data), so the whole sum stays in cash.")
+    return {"label": LABEL, "amount": round(amount, 2), "cash_reserved": cash_reserved, "investable": investable,
+            "invested": invested, "cash_left": round(amount - invested, 2), "picks": picks,
+            "sectors": sector_rows, "notes": notes,
+            "filters": [f"Rating is accumulate with {' or '.join(OK_CONFIDENCE)} confidence",
+                        "No red flags and data not stale", f"Promoter pledging at most {MAX_PLEDGING:g}% (or unknown, flagged)",
+                        f"Prices up {RAN_UP_PCT:g}% or more in a year near a 52-week high get half a share"]}

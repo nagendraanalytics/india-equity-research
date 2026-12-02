@@ -184,3 +184,13 @@ export interface CorporateResponse {
 export interface MarketEventsResponse {
   items: Array<{ isin: string; name: string; sector: string | null; kind: string; status: string; title: string; event_date: string | null; source_url: string | null }>;
 }
+
+export interface PlanPick {
+  isin: string; name: string; sector: string; price: number; shares: number; amount: number; weight_pct: number;
+  long_term_score: number; confidence: string; reasons: string[]; cautions: string[];
+}
+export interface PlanResponse {
+  label: string; amount: number; cash_reserved: number; investable: number; invested: number; cash_left: number;
+  picks: PlanPick[]; sectors: Array<{ sector: string; candidates: number; picked: number; note: string }>;
+  notes: string[]; filters: string[];
+}

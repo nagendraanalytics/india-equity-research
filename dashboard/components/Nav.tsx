@@ -19,6 +19,7 @@ const MARKET: Group = { title: "Market", items: [
   { href: "/sectors", label: "Sectors" },
   { href: "/discover", label: "Discover" },
   { href: "/stocks", label: "Stocks" },
+  { href: "/plan", label: "My plan" },
   { href: "/signals", label: "Signals" },
   { href: "/watchlist", label: "Watchlist" },
   { href: "/learn", label: "Learn" },

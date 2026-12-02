@@ -458,3 +458,9 @@ a.wl-follow { text-decoration:none; display:inline-block; }
 @media (min-width: 640px) { .pr-returns { grid-template-columns:repeat(4, minmax(0, 1fr)); } }
 .legend li { display:inline-flex; align-items:center; gap:6px; }
 .legend li svg { flex:none; }
+.pl-form { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; }
+.pl-form label { display:flex; flex-direction:column; gap:4px; font-size:13px; }
+.pl-form input, .pl-form select { padding:8px 10px; font-size:16px; min-width:120px; }
+.pl-list { list-style:none; padding:0; margin:8px 0 0; display:grid; gap:12px; }
+.pl-top { display:flex; justify-content:space-between; gap:10px; }
+.pl-caution { margin-top:4px; padding:6px 8px; border-left:3px solid #e0a93b; font-size:13px; }
