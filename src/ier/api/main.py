@@ -992,8 +992,29 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
             f = forecast([b.close for b in bars]) if bars else {"status": "no_data", "close": None, "daily_move_pct": None, "ranges": []}
             tr = (price_read(bars).get("trend") or {}).get("state") if bars else None
             items.append({"isin": i.isin, "name": i.name, "sector": i.sector, "rating": r.rating, "status": f["status"],
-                          "close": f["close"], "daily_move_pct": f["daily_move_pct"], "trend": tr, "ranges": f["ranges"]})
+                          "close": f["close"], "daily_move_pct": f["daily_move_pct"], "trend": tr,
+                          "long_term_score": r.long_term_score, "short_term_score": r.short_term_score,
+                          "recent": [round(float(b.close), 2) for b in bars[-60:]], "ranges": f["ranges"]})
         return {"label": LABEL, "items": items}
+
+    @app.get("/forecast/{isin}", response_model=S.ForecastDetail)
+    def forecast_detail(isin: str, s: Session = Depends(db)):
+        """One company: its last 60 closes and the day-by-day range fan for the next 20 trading days."""
+        from ier.forecast import LABEL, cone, forecast
+        from ier.price_read import price_read
+        i = instrument_or_404(s, isin)
+        q, _ = stock_rows(s)
+        r = s.execute(q.where(Instrument.id == i.id)).first()
+        local_dir = cfg.get("local_dir", load_filings_config().get("local_dir"))
+        bars, _ = load_price_bars(i.isin, local_dir or None)
+        closes = [b.close for b in bars]
+        f = forecast(closes) if bars else {"status": "no_data", "close": None, "daily_move_pct": None, "ranges": []}
+        tr = (price_read(bars).get("trend") or {}).get("state") if bars else None
+        return {"isin": i.isin, "name": i.name, "sector": i.sector, "rating": r.rating if r else None, "status": f["status"],
+                "close": f["close"], "daily_move_pct": f["daily_move_pct"], "trend": tr,
+                "long_term_score": r.long_term_score if r else None, "short_term_score": r.short_term_score if r else None,
+                "label": LABEL, "history": [{"day": b.day.isoformat(), "close": round(float(b.close), 2)} for b in bars[-60:]],
+                "cone": cone(closes), "ranges": f["ranges"]}
 
     @app.get("/stocks/{isin}/candles", response_model=S.CandlesOut)
     def stock_candles(isin: str, days: int = Query(22, ge=5, le=260), s: Session = Depends(db)):

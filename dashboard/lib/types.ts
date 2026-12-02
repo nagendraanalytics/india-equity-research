@@ -221,5 +221,10 @@ export interface ForecastRange { days: number; low_68: number; high_68: number; 
 export interface ForecastItem {
   isin: string; name: string; sector: string | null; rating: string | null; status: string;
   close: number | null; daily_move_pct: number | null; trend: string | null; ranges: ForecastRange[];
+  long_term_score: number | null; short_term_score: number | null; recent: number[];
+}
+export interface ForecastDay { day: number; low_68: number; high_68: number; low_95: number; high_95: number }
+export interface ForecastDetailResponse extends Omit<ForecastItem, "recent"> {
+  label: string; history: Array<{ day: string; close: number }>; cone: ForecastDay[];
 }
 export interface ForecastResponse { label: string; items: ForecastItem[] }

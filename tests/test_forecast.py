@@ -44,3 +44,15 @@ def test_too_little_history_gives_no_ranges_and_no_order_words():
     assert f["status"] == "short_history" and f["ranges"] == []
     text = " ".join(forecast(walk())["lines"]).lower().split()
     assert "buy" not in text and "sell" not in text
+
+
+def test_cone_has_one_row_per_day_and_widens_and_matches_the_horizon_ranges():
+    from ier.forecast import cone
+    c = walk()
+    rows = cone(c, days=20)
+    assert [r["day"] for r in rows] == list(range(1, 21))
+    widths = [r["high_68"] - r["low_68"] for r in rows]
+    assert widths == sorted(widths) and all(r["low_95"] < r["low_68"] < r["high_68"] < r["high_95"] for r in rows)
+    f = forecast(c)["ranges"][2]                     # the 20-day range on the table must match the chart's last day
+    assert (rows[-1]["low_68"], rows[-1]["high_68"]) == (f["low_68"], f["high_68"])
+    assert cone([100.0] * 10) == []

@@ -707,6 +707,39 @@ class ForecastItem(BaseModel):
     close: float | None = None
     daily_move_pct: float | None = None
     trend: str | None = None
+    long_term_score: float | None = None
+    short_term_score: float | None = None
+    recent: list[float] = []
+    ranges: list[ForecastRange] = []
+
+
+class ForecastDay(BaseModel):
+    day: int
+    low_68: float
+    high_68: float
+    low_95: float
+    high_95: float
+
+
+class ForecastPoint(BaseModel):
+    day: str
+    close: float
+
+
+class ForecastDetail(BaseModel):
+    isin: str
+    name: str
+    sector: str | None = None
+    rating: str | None = None
+    status: str
+    close: float | None = None
+    daily_move_pct: float | None = None
+    trend: str | None = None
+    long_term_score: float | None = None
+    short_term_score: float | None = None
+    label: str
+    history: list[ForecastPoint] = []
+    cone: list[ForecastDay] = []
     ranges: list[ForecastRange] = []
 
 
