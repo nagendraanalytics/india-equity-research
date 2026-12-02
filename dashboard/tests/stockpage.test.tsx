@@ -110,6 +110,32 @@ describe("what moves this score", () => {
   });
 });
 
+const INVAL = {
+  isin: "INE000A01011", label: "x",
+  price: { as_of: "2026-11-30", close: 1520.5, levels: [], status: "above", note: "The short-term view weakens if the price closes below the 50-day average (1,480.00), 2.7% under the last close.",
+    review_level: { id: "sma50", label: "50-day average", value: 1480, distance_pct: -2.7 } },
+  long_term: [{ metric: "operating_margin", sub_score: "quality", value: 28, benchmark: 22, effect: 6.8, turns_when: "falls below", gap: 6 }],
+  red_flags: [{ metric: "promoter_pledging", rule: "above 25", threshold: 25, value: 3, triggered: false }],
+};
+
+describe("what would make this view wrong", () => {
+  it("shows the price review level, the long-term strengths to watch and the red-flag lines", async () => {
+    installFetch({ ...routes(), "GET /stocks/INE000A01011/invalidation": INVAL });
+    render(<StockView isin="INE000A01011" />);
+    const panel = await screen.findByTestId("invalidation");
+    expect(within(panel).getByTestId("inv-price")).toHaveTextContent(/closes below the 50-day average/i);
+    expect(within(panel).getByTestId("inv-long")).toHaveTextContent(/operating margin.*falls below 22/i);
+    expect(within(panel).getByTestId("inv-flags")).toHaveTextContent(/promoter pledging.*above 25/i);
+  });
+
+  it("stays out of the way when it cannot be loaded", async () => {
+    installFetch(routes());
+    render(<StockView isin="INE000A01011" />);
+    await screen.findByTestId("verdict");
+    expect(screen.queryByTestId("invalidation")).not.toBeInTheDocument();
+  });
+});
+
 describe("group and corporate actions", () => {
   const CORP = { isin: "INE000A01011", status: "merged",
     links: [{ relation: "parent", related_name: "Globex Inc", ownership_pct: 75, note: null, source_url: null }],

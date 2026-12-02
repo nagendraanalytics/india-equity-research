@@ -801,6 +801,24 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
                 "missing": [{"metric": m} for m in res.missing], "notes": res.notes,
                 "changes": changes}
 
+    @app.get("/stocks/{isin}/invalidation", response_model=S.InvalidationOut)
+    def stock_invalidation(isin: str, s: Session = Depends(db)):
+        """Where each view would stop holding: a price review level and the long-term strengths to watch."""
+        from ier import invalidation
+        from ier.graph.company import rules_path_for
+        from ier.rules.engine import evaluate, load_rules
+        inst = s.scalar(select(Instrument).where(Instrument.isin == isin))
+        if inst is None:
+            raise HTTPException(404, f"unknown ISIN {isin!r}")
+        path = rules_path_for(s, inst.id)
+        res = evaluate(inst.id, path, s)
+        local_dir = cfg.get("local_dir", load_filings_config().get("local_dir"))
+        bars, _ = load_price_bars(isin, local_dir or None)
+        values = {d["metric"]: d["value"] for d in res.details}
+        return {"isin": isin, "price": invalidation.price_levels(bars),
+                "long_term": invalidation.long_term_watch(res.details),
+                "red_flags": invalidation.red_flag_watch(load_rules(path).get("red_flags") or [], values)}
+
     @app.get("/stocks/{isin}/history", response_model=S.HistoryOut)
     def stock_history(isin: str, limit: int = Query(60, ge=1, le=365), s: Session = Depends(db)):
         inst = s.scalar(select(Instrument).where(Instrument.isin == isin))

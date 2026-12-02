@@ -161,6 +161,15 @@ export interface DriversResponse {
     sub_scores: Array<{ name: string; previous: number; current: number; delta: number }> };
 }
 
+export interface InvalidationResponse {
+  isin: string; label: string;
+  price: { as_of: string | null; close: number | null; status: "above" | "below_all" | "no_data"; note: string;
+    levels: Array<{ id: string; label: string; value: number; distance_pct: number }>;
+    review_level: null | { id: string; label: string; value: number; distance_pct: number } };
+  long_term: Array<{ metric: string; sub_score: string; value: number; benchmark: number; effect: number; turns_when: string; gap: number }>;
+  red_flags: Array<{ metric: string; rule: string; threshold: number; value: number | null; triggered: boolean }>;
+}
+
 export interface CorporateResponse {
   isin: string; status: string;
   links: Array<{ relation: string; related_name: string; ownership_pct: number | null; note: string | null; source_url: string | null }>;

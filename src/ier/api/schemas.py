@@ -581,3 +581,45 @@ class ChartOut(BaseModel):
 
 class EmailDigestSettings(BaseModel):
     opt_in: bool
+
+
+class InvLevel(BaseModel):
+    id: str
+    label: str
+    value: float
+    distance_pct: float          # level versus the last close, in percent (negative = below the close)
+
+
+class InvPrice(BaseModel):
+    as_of: str | None
+    close: float | None
+    levels: list[InvLevel]
+    review_level: InvLevel | None
+    status: str                  # above | below_all | no_data
+    note: str
+
+
+class InvStrength(BaseModel):
+    metric: str
+    sub_score: str
+    value: float
+    benchmark: float
+    effect: float
+    turns_when: str              # "falls below" or "rises above" the benchmark
+    gap: float
+
+
+class InvFlag(BaseModel):
+    metric: str
+    rule: str                    # e.g. "above 25"
+    threshold: float
+    value: float | None
+    triggered: bool
+
+
+class InvalidationOut(BaseModel):
+    isin: str
+    price: InvPrice
+    long_term: list[InvStrength]
+    red_flags: list[InvFlag]
+    label: str = SIGNAL_LABEL

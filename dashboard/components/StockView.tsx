@@ -14,6 +14,7 @@ import type { HistoryResponse, StockDetail, WatchlistResponse } from "../lib/typ
 import { AlgoCard } from "./AlgoCard";
 import { CorporatePanel } from "./CorporatePanel";
 import { DriversPanel } from "./DriversPanel";
+import { InvalidationPanel } from "./InvalidationPanel";
 import { Freshness } from "./Freshness";
 import { ErrorBox, Loading, RatingBadge, Value, fmt } from "./ui";
 
@@ -113,6 +114,7 @@ export function StockView({ isin }: { isin: string }) {
 
       <CorporatePanel isin={isin} />
       <DriversPanel isin={isin} />
+      <InvalidationPanel isin={isin} />
 
       <details className="evidence-box">
         <summary>Show the evidence</summary>
