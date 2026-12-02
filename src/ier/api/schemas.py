@@ -583,6 +583,34 @@ class EmailDigestSettings(BaseModel):
     opt_in: bool
 
 
+class BrokerIn(BaseModel):
+    api_key: str
+    api_secret: str
+
+
+class BrokerSessionIn(BaseModel):
+    redirect: str
+
+
+class BrokerOut(BaseModel):
+    vault_ready: bool
+    linked: bool
+    api_key_hint: str | None = None
+    session_active: bool = False
+    session_expires: datetime | None = None
+    login_url: str | None = None
+
+
+class PortfolioOut(BaseModel):
+    """The person's own Zerodha account, shown read-only. Rows are passed through as built."""
+    label: str
+    as_of: str | datetime | None = None
+    holdings: list[dict] = []
+    positions: list[dict] = []
+    activity: list[dict] = []
+    totals: dict = {}
+
+
 class InvLevel(BaseModel):
     id: str
     label: str

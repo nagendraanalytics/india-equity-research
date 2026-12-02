@@ -327,6 +327,20 @@ class WatchlistItem(Base):
     added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class BrokerLink(Base):
+    """One person's read-only Zerodha link: their own Kite Connect key and secret, and the day's access token.
+    Everything secret is stored encrypted (ier.vault)."""
+    __tablename__ = "broker_links"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True)
+    broker: Mapped[str] = mapped_column(String(16), default="zerodha", server_default="zerodha")
+    api_key_sealed: Mapped[str] = mapped_column(Text)
+    api_secret_sealed: Mapped[str] = mapped_column(Text)
+    access_token_sealed: Mapped[str | None] = mapped_column(Text)
+    token_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class SourceState(Base):
     """Latest connection status of one data source (config/sources.yaml). One row per source id."""
     __tablename__ = "source_state"

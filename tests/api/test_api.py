@@ -606,7 +606,9 @@ def test_api_is_read_only_except_rerun_check_and_watchlist_and_has_no_order_fiel
     assert writes == {("/agents/{agent_id}/rerun", "POST"), ("/sources/{source_id}/check", "POST"),
                       ("/watchlist/{isin}", "PUT"), ("/watchlist/{isin}", "DELETE"),
                       ("/auth/signup", "POST"), ("/auth/login", "POST"), ("/auth/logout", "POST"),
-                      ("/auth/whatsapp", "PUT"), ("/auth/email-digest", "PUT")}
+                      ("/auth/whatsapp", "PUT"), ("/auth/email-digest", "PUT"),
+                      ("/account/broker", "PUT"), ("/account/broker", "DELETE"),
+                      ("/account/broker/session", "POST")}
     schema = app.openapi()
     names = set()
 

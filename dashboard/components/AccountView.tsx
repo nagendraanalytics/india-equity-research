@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { apiPutJson } from "../lib/api";
 import { useApi } from "../lib/useApi";
 import type { Me } from "../lib/types";
+import { BrokerSettings } from "./BrokerSettings";
 import { ErrorBox, Loading } from "./ui";
 
 function Settings({ me }: { me: Me }) {
@@ -105,6 +106,7 @@ export function AccountView() {
       </div>
       <Settings me={res.data} />
       <EmailSettings me={res.data} />
+      <BrokerSettings />
     </section>
   );
 }

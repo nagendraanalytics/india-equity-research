@@ -54,7 +54,7 @@ from ier import digest as D
 from ier.api import auth as A
 from ier.api import schemas as S
 from ier.tools.exchange_filings import load_config as load_filings_config
-from ier.db.models import (CorporateEvent, CorporateLink, Agent, AgentEvent, AlgoScore, Chunk, EvidenceLink, Fact, Instrument, Job, RunLog,
+from ier.db.models import (BrokerLink, CorporateEvent, CorporateLink, Agent, AgentEvent, AlgoScore, Chunk, EvidenceLink, Fact, Instrument, Job, RunLog,
                            Scorecard, SeriesPoint, Signal, Source, User, AuthToken, WatchlistItem)
 from ier.runtime.events import AgentNode, tree
 from ier.runtime.queue import QUEUED, tier_names, tier_number
@@ -693,6 +693,123 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
         user.email_digest_opt_in = body.opt_in
         s.commit()
         return user_out(user)
+
+    # read-only Zerodha link: each person brings their own Kite Connect app --------------------------
+    def broker_state(link: BrokerLink | None) -> dict:
+        from ier import vault
+        from ier.tools import zerodha as Z
+        out = {"vault_ready": vault.configured(), "linked": link is not None, "api_key_hint": None,
+               "session_active": False, "session_expires": None, "login_url": None}
+        if link is None:
+            return out
+        try:
+            key = vault.unseal(link.api_key_sealed)
+        except vault.VaultError:
+            return out
+        out["api_key_hint"] = key[-4:]
+        out["login_url"] = Z.login_url(key)
+        if link.access_token_sealed and link.token_expires_at and link.token_expires_at > datetime.now(timezone.utc):
+            out["session_active"] = True
+            out["session_expires"] = link.token_expires_at
+        return out
+
+    def broker_link(s: Session, user: User) -> BrokerLink | None:
+        return s.scalar(select(BrokerLink).where(BrokerLink.user_id == user.id))
+
+    def need_vault() -> None:
+        from ier import vault
+        if not vault.configured():
+            raise HTTPException(503, "connecting a broker is not set up on this server yet")
+
+    @app.get("/account/broker", response_model=S.BrokerOut)
+    def broker_get(user: User = Depends(current_user), s: Session = Depends(db)):
+        return broker_state(broker_link(s, user))
+
+    @app.put("/account/broker", response_model=S.BrokerOut)
+    def broker_save(body: S.BrokerIn, user: User = Depends(current_user), s: Session = Depends(db)):
+        from ier import vault
+        need_vault()
+        key, secret = body.api_key.strip(), body.api_secret.strip()
+        if not (4 <= len(key) <= 64 and 4 <= len(secret) <= 128):
+            raise HTTPException(422, "enter the API key and API secret from your Kite Connect app")
+        link = broker_link(s, user)
+        if link is None:
+            link = BrokerLink(user_id=user.id, api_key_sealed="", api_secret_sealed="")
+            s.add(link)
+        link.api_key_sealed, link.api_secret_sealed = vault.seal(key), vault.seal(secret)
+        link.access_token_sealed, link.token_expires_at = None, None       # a new key means a new login
+        link.updated_at = datetime.now(timezone.utc)
+        s.commit()
+        return broker_state(link)
+
+    @app.post("/account/broker/session", response_model=S.BrokerOut)
+    def broker_session(body: S.BrokerSessionIn, user: User = Depends(current_user), s: Session = Depends(db)):
+        from ier import vault
+        from ier.tools import zerodha as Z
+        need_vault()
+        link = broker_link(s, user)
+        if link is None:
+            raise HTTPException(409, "save your Kite Connect API key and secret first")
+        try:
+            req = Z.request_token_from(body.redirect)
+        except Z.KiteError as exc:
+            raise HTTPException(422, str(exc)) from None
+        try:
+            token = Z.exchange_request_token(vault.unseal(link.api_key_sealed), vault.unseal(link.api_secret_sealed), req)
+        except Z.KiteError as exc:
+            raise HTTPException(422, str(exc)) from None
+        now = datetime.now(timezone.utc)
+        link.access_token_sealed, link.token_expires_at, link.updated_at = vault.seal(token), Z.next_expiry(now), now
+        s.commit()
+        return broker_state(link)
+
+    @app.delete("/account/broker", response_model=S.OkOut)
+    def broker_remove(user: User = Depends(current_user), s: Session = Depends(db)):
+        s.query(BrokerLink).filter(BrokerLink.user_id == user.id).delete()
+        s.commit()
+        return {"ok": True}
+
+    @app.get("/account/broker/portfolio", response_model=S.PortfolioOut)
+    def broker_portfolio(user: User = Depends(current_user), s: Session = Depends(db)):
+        """Holdings, open positions and today's activity from the person's own Zerodha account. Read-only."""
+        from ier import vault
+        from ier.tools import kite_account as KA
+        from ier.tools import zerodha as Z
+        link = broker_link(s, user)
+        state = broker_state(link)
+        if link is None or not state["session_active"]:
+            raise HTTPException(409, "log in to Zerodha from the Account page to see your holdings")
+        try:
+            acct = KA.KiteAccount(vault.unseal(link.api_key_sealed), vault.unseal(link.access_token_sealed))
+            holdings, positions, activity = acct.holdings(), acct.positions(), acct.activity()
+        except Z.KiteSessionExpired:
+            link.access_token_sealed, link.token_expires_at = None, None
+            s.commit()
+            raise HTTPException(409, "your Zerodha session has ended: log in to Zerodha again") from None
+        except (Z.KiteError, vault.VaultError) as exc:
+            raise HTTPException(502, str(exc)) from None
+        q, _ = stock_rows(s)
+        by_isin, by_code = {}, {}
+        for r in s.execute(q).all():
+            by_isin[r[0].isin] = r
+            if r[0].nse_code:
+                by_code[r[0].nse_code] = r
+
+        def covered(row: dict) -> dict:
+            r = by_isin.get(row.get("isin")) or by_code.get(row.get("symbol"))
+            if r is None:
+                return {**row, "covered": False, "name": None, "rating": None, "long_term_score": None}
+            item = stock_item(r)
+            return {**row, "covered": True, "name": item["name"], "isin": item["isin"], "rating": item["rating"],
+                    "long_term_score": item["long_term_score"]}
+
+        rows = [covered(h) for h in holdings]
+        value = round(sum(h["value"] or 0 for h in holdings), 2)
+        pnl = round(sum(h["profit_loss"] or 0 for h in holdings), 2)
+        return {"label": "your own account, shown read-only: nothing here can be changed from this tool",
+                "as_of": datetime.now(timezone.utc), "holdings": rows,
+                "positions": [covered(p) for p in positions], "activity": activity,
+                "totals": {"value": value, "profit_loss": pnl}}
 
     @app.get("/watchlist", response_model=S.WatchlistOut)
     def watchlist(user: User = Depends(current_user), s: Session = Depends(db)):

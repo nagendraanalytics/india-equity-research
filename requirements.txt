@@ -15,5 +15,6 @@ openai
 pydantic
 sentence-transformers
 langgraph>=1.0,<2
+cryptography
 # the app itself (editable, so config/ and rule files are found next to the code)
 -e .

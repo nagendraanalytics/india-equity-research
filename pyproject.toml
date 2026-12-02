@@ -21,6 +21,7 @@ dependencies = [
   "pydantic",
   "sentence-transformers",
   "langgraph>=1.0,<2",
+  "cryptography",
 ]
 
 [project.optional-dependencies]

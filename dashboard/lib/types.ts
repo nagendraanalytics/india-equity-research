@@ -197,3 +197,21 @@ export interface PlanResponse {
 
 export interface Candle { day: string; open: number; high: number; low: number; close: number; volume: number | null }
 export interface CandlesResponse { isin: string; label: string; status: "ok" | "no_data"; as_of: string | null; candles: Candle[] }
+
+export interface BrokerState {
+  vault_ready: boolean; linked: boolean; api_key_hint: string | null;
+  session_active: boolean; session_expires: string | null; login_url: string | null;
+}
+export interface HeldRow {
+  symbol: string; exchange: string | null; isin?: string | null; units: number; average_price: number | null;
+  last_price: number | null; value?: number | null; profit_loss: number | null; day_change_pct?: number | null;
+  product?: string | null; covered: boolean; name: string | null; rating: string | null; long_term_score: number | null;
+}
+export interface ActivityRow {
+  id: string; symbol: string; exchange: string | null; side: string; units: number; filled_units: number;
+  price: number | null; average_price: number | null; status: string; kind: string | null; product: string | null; time: string | null;
+}
+export interface PortfolioResponse {
+  label: string; as_of: string; holdings: HeldRow[]; positions: HeldRow[]; activity: ActivityRow[];
+  totals: { value: number; profit_loss: number };
+}
