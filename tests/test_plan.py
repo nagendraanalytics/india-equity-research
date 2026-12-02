@@ -107,3 +107,16 @@ def test_a_sector_holding_over_half_the_invested_money_is_flagged():
     cands = [c("A1", "IT", 90), c("A2", "IT", 85), c("B1", "Pharma", 80)]
     p = build_plan(cands, 60000, per_sector=2)
     assert any("IT" in n and "of the money" in n for n in p["notes"])
+
+
+def test_week_list_says_which_picks_are_ready_which_in_parts_and_which_wait():
+    cands = [c("OK", "IT", 90, price_long=70), c("RAN", "Pharma", 85, near_high=True, return_1y=80.0, price_long=70),
+             c("WEAK", "Auto", 80, price_long=20)]
+    p = build_plan(cands, 60000, per_sector=1)
+    week = {w["isin"]: w for w in p["week"]}
+    assert week["OK"]["status"] == "ready"
+    assert week["RAN"]["status"] == "in_parts"
+    assert week["WEAK"]["status"] == "wait"
+    assert all(w["text"] for w in week.values())
+    words = " ".join(w["text"].lower() for w in week.values()).split()
+    assert "buy" not in words and "sell" not in words

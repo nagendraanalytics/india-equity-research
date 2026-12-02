@@ -143,3 +143,23 @@ def test_whatsapp_opt_in_needs_a_valid_number(client, factory):
 
 def test_whatsapp_settings_need_login(client):
     assert client.put("/auth/whatsapp", json={"number": "", "opt_in": False}).status_code == 401
+
+
+def test_lines_include_price_and_flag_alerts_even_when_no_label_changed(factory, tmp_path):
+    from ier.db.models import Instrument
+    w = world(factory)
+    uid = _person(factory, w)
+    add_card(factory, w["a"], 72.0, 60.0, rating="accumulate")
+    with factory() as s:
+        isin = s.get(Instrument, w["a"]).isin
+    d = tmp_path / isin
+    d.mkdir(parents=True)
+    start = date.today() - timedelta(days=300)
+    rows = ["Date,Open,High,Low,Close,Volume"] + [
+        f"{(start + timedelta(days=i)).isoformat()},{c},{c},{c},{c},1000"
+        for i, c in enumerate([100 + i * 0.5 for i in range(300)])]
+    (d / f"prices__nse__{date.today().isoformat()}.csv").write_text("\n".join(rows), encoding="utf-8")
+    with factory() as s:
+        assert digest.lines_for(s, uid) == []
+        out = digest.lines_for(s, uid, local_dir=str(tmp_path))
+    assert any("52-week high" in x for x in out)

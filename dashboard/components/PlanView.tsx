@@ -33,6 +33,8 @@ export function PlanView() {
   );
 }
 
+const WEEK_LABEL = { ready: "Ready to add", in_parts: "Add in parts", wait: "Wait" } as const;
+
 function PlanBody({ p }: { p: PlanResponse }) {
   return (
     <>
@@ -58,6 +60,20 @@ function PlanBody({ p }: { p: PlanResponse }) {
                 </div>
                 <div className="muted">{k.sector} · {k.shares} shares at {rupees(k.price)} · {k.weight_pct}% of the total · long-term score {Math.round(k.long_term_score)} ({k.confidence} confidence)</div>
                 {k.cautions.map((c, i) => <div className="pl-caution" key={i}>{c}</div>)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {p.week && p.week.length > 0 ? (
+        <div className="sb-card">
+          <h2>This week</h2>
+          <p className="muted">What each pick&apos;s price has been doing. A description, not a forecast.</p>
+          <ul className="pl-list">
+            {p.week.map((w) => (
+              <li key={w.isin} data-testid="week-row">
+                <div className="pl-top"><span>{w.name}</span><b>{WEEK_LABEL[w.status]}</b></div>
+                <div className="muted">{w.text}</div>
               </li>
             ))}
           </ul>

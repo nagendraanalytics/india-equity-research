@@ -22,7 +22,7 @@ from typing import Callable
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from ier.digest import STANCE_ORDER, change_of, line
+from ier.digest import STANCE_ORDER, alerts_for, change_of, line
 from ier.db.models import Instrument, Scorecard, Signal, User, WatchlistItem
 
 log = logging.getLogger(__name__)
@@ -48,9 +48,10 @@ class Row:
     long_score: float | None = None
     short_score: float | None = None
     why: str | None = None
+    alerts: list[str] = field(default_factory=list)
 
 
-def _row(s: Session, inst: Instrument) -> Row:
+def _row(s: Session, inst: Instrument, local_dir: str | None = None) -> Row:
     sigs = s.execute(select(Signal.rating, Signal.reasons).where(Signal.instrument_id == inst.id)
                      .order_by(Signal.run_date.desc(), Signal.id.desc())).all()
     ratings = [r for r, _ in sigs]
@@ -61,13 +62,14 @@ def _row(s: Session, inst: Instrument) -> Row:
     why = next((r for r in reasons if isinstance(r, str) and r.strip()), None)
     return Row(inst.name, ratings[0] if ratings else None, prev, change, isin=inst.isin, sector=inst.sector,
                last_close=inst.last_close, chg_1d=inst.chg_1d_pct, chg_1m=inst.chg_1m_pct,
-               long_score=card[0] if card else None, short_score=card[1] if card else None, why=why)
+               long_score=card[0] if card else None, short_score=card[1] if card else None, why=why,
+               alerts=alerts_for(s, inst, ratings[0] if ratings else None, local_dir) if local_dir is not None else [])
 
 
-def rows_for(s: Session, user_id: int) -> list[Row]:
+def rows_for(s: Session, user_id: int, local_dir: str | None = None) -> list[Row]:
     insts = s.scalars(select(Instrument).join(WatchlistItem, WatchlistItem.instrument_id == Instrument.id)
                       .where(WatchlistItem.user_id == user_id).order_by(Instrument.name)).all()
-    return [_row(s, i) for i in insts]
+    return [_row(s, i, local_dir) for i in insts]
 
 
 def market_rows(s: Session) -> list[Row]:
@@ -101,7 +103,9 @@ def compose(slot: str, rows: list[Row], *, market: bool = False) -> tuple[str, s
     shown = _order(rows)
     if market:
         shown = shown[:10]
+    alerts = [a for r in rows for a in r.alerts]
     parts = ["What changed", *(changed or ["Nothing changed since the last summary."]), "",
+             *(["Worth a look", *alerts, ""] if alerts else []),
              "Top 10 in the research universe" if market else "Where each stands",
              *(f"{r.name}: {r.rating or 'no view yet'}  |  {_price(r.last_close)}  |  today {_pct(r.chg_1d)}  |  month {_pct(r.chg_1m)}"
                for r in shown)]
@@ -136,6 +140,9 @@ def compose_html(slot: str, rows: list[Row], *, market: bool = False, base_url: 
         f'<tr><td style="padding:6px 0;font-size:14px;color:#101828"><a href="{escape(link(r))}" style="color:#101828;text-decoration:none"><b>{escape(r.name)}</b></a> '
         f'<span style="color:{"#0f6b3c" if r.change == "improved" else "#a1241b"}">{escape(r.change)}</span>: {escape(r.previous or "")} → {_chip(r.rating)}</td></tr>'
         for r in changed) or '<tr><td style="padding:6px 0;font-size:14px;color:#667085">Nothing changed since the last summary.</td></tr>'
+    alerts = [a for r in rows for a in r.alerts]
+    al = ('<h2 style="margin:18px 0 4px;font-size:15px;color:#101828">Worth a look</h2>'
+          + "".join(f'<p style="margin:4px 0;font-size:13px;color:#344054">{escape(a)}</p>' for a in alerts)) if alerts else ""
     cards = ""
     for r in shown:
         scores = " · ".join(x for x in (f"long-term {r.long_score:.0f}" if r.long_score is not None else "",
@@ -160,14 +167,15 @@ def compose_html(slot: str, rows: list[Row], *, market: bool = False, base_url: 
         f'<h1 style="margin:0 0 2px;font-size:20px;color:#101828">{title}: {escape(slot)} summary</h1>'
         f'<p style="margin:0 0 16px;font-size:12px;color:#667085">{date.today():%d %b %Y}</p>{intro}'
         '<h2 style="margin:0 0 4px;font-size:15px;color:#101828">What changed</h2>'
-        f'<table width="100%" cellpadding="0" cellspacing="0" role="presentation">{ch}</table>'
+        f'<table width="100%" cellpadding="0" cellspacing="0" role="presentation">{ch}</table>{al}'
         f'<h2 style="margin:18px 0 4px;font-size:15px;color:#101828">{"Top 10 in the research universe" if market else "Where each stands"}</h2>'
         f'<table width="100%" cellpadding="0" cellspacing="0" role="presentation">{cards}</table>'
         f'<p style="margin:18px 0 0;font-size:11px;color:#98a2b3">{escape(FOOTER)}</p>'
         '</td></tr></table></td></tr></table></body></html>')
 
 
-def run(factory: sessionmaker | Callable[[], Session], send: Sender, slot: str, today: date | None = None) -> dict:
+def run(factory: sessionmaker | Callable[[], Session], send: Sender, slot: str, today: date | None = None,
+        local_dir: str | None = None) -> dict:
     """Email today's `slot` summary to everyone opted in who has not had it yet. A failure for one
     person is counted and logged, and that person is retried on the next run of the same slot."""
     if slot not in SLOTS:
@@ -182,7 +190,7 @@ def run(factory: sessionmaker | Callable[[], Session], send: Sender, slot: str, 
             (User.email_sent_slot.is_(None)) | (User.email_sent_slot != key))).all()
     for uid, email in people:
         with factory() as s:
-            rows = rows_for(s, uid)
+            rows = rows_for(s, uid, local_dir)
             market = not rows
             if market:                       # follows nothing yet: send the research universe instead of nothing
                 if market_cache is None:

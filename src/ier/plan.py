@@ -47,6 +47,15 @@ def _cautions(c: dict) -> list[str]:
     return out
 
 
+def week_status(c: dict) -> tuple[str, str]:
+    """A plain-words timing read for a pick: what the price has been doing, not a forecast."""
+    if _ran_up(c):
+        return "in_parts", "The price has run up and sits near its 52-week high. If you add, consider doing it in parts over the coming weeks."
+    if c.get("price_long") is not None and c["price_long"] < WEAK_TREND:
+        return "wait", "The price trend is weak right now. You may want to wait for it to steady before adding."
+    return "ready", "Company score and price trend both look fine this week. Add on your own schedule."
+
+
 def build_plan(cands: list[dict], amount: float, per_sector: int = 2, cash_pct: float = 10.0,
                sectors: list[str] | None = None) -> dict:
     cash_reserved = round(amount * cash_pct / 100.0, 2)
@@ -91,6 +100,11 @@ def build_plan(cands: list[dict], amount: float, per_sector: int = 2, cash_pct: 
             "isin": c["isin"], "name": c["name"], "sector": c["sector"], "price": c["price"], "shares": shares,
             "amount": amt, "weight_pct": 0.0, "long_term_score": c["long_score"], "confidence": c["confidence"],
             "reasons": list(c.get("reasons") or []), "cautions": _cautions(c)})
+    by_isin = {c["isin"]: c for c in chosen}
+    week = []
+    for p in picks:
+        status, text = week_status(by_isin[p["isin"]])
+        week.append({"isin": p["isin"], "name": p["name"], "status": status, "text": text})
     invested = round(sum(p["amount"] for p in picks), 2)
     for p in picks:
         p["weight_pct"] = round(p["amount"] / amount * 100, 1) if amount else 0.0
@@ -110,7 +124,7 @@ def build_plan(cands: list[dict], amount: float, per_sector: int = 2, cash_pct: 
                      "pledging at most 5%, recent data), so the whole sum stays in cash.")
     return {"label": LABEL, "amount": round(amount, 2), "cash_reserved": cash_reserved, "investable": investable,
             "invested": invested, "cash_left": round(amount - invested, 2), "picks": picks,
-            "sectors": sector_rows, "notes": notes,
+            "sectors": sector_rows, "notes": notes, "week": week,
             "filters": [f"Rating is accumulate with {' or '.join(OK_CONFIDENCE)} confidence",
                         "No red flags and data not stale", f"Promoter pledging at most {MAX_PLEDGING:g}% (or unknown, flagged)",
                         f"Ranked by company score ({round((1 - PRICE_BLEND) * 100)}%) and price-trend score ({round(PRICE_BLEND * 100)}%)",

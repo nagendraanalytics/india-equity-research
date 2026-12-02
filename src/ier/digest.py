@@ -17,7 +17,10 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from ier.db.models import Instrument, Signal, User, WatchlistItem
+from ier.alerts import price_alerts
+from ier.algos.series import load_price_bars
+from ier.db.models import Instrument, Scorecard, Signal, User, WatchlistItem
+from ier.price_read import price_read
 
 log = logging.getLogger(__name__)
 
@@ -41,7 +44,15 @@ def line(name: str, prev: str, now: str, change: str) -> str:
     return f"{name} {change}: {prev} → {now}"
 
 
-def lines_for(s: Session, user_id: int) -> list[str]:
+def alerts_for(s: Session, inst: Instrument, rating: str | None, local_dir: str | None) -> list[str]:
+    bars, _ = load_price_bars(inst.isin, local_dir or None) if local_dir else ([], None)
+    read = price_read(bars) if bars else {}
+    flags = s.scalar(select(Scorecard.red_flags).where(Scorecard.instrument_id == inst.id)
+                     .order_by(Scorecard.run_date.desc(), Scorecard.id.desc()).limit(1))
+    return price_alerts(inst.name, rating, read, list(flags or []))
+
+
+def lines_for(s: Session, user_id: int, local_dir: str | None = None) -> list[str]:
     rows = s.execute(select(Instrument.id, Instrument.name)
                      .join(WatchlistItem, WatchlistItem.instrument_id == Instrument.id)
                      .where(WatchlistItem.user_id == user_id).order_by(Instrument.name)).all()
@@ -52,10 +63,13 @@ def lines_for(s: Session, user_id: int) -> list[str]:
         prev, change = change_of(ratings)
         if change != "unchanged":
             out.append(line(name, prev, ratings[0], change))
+        if local_dir is not None:
+            out.extend(alerts_for(s, s.get(Instrument, inst_id), ratings[0] if ratings else None, local_dir))
     return out
 
 
-def run(factory: sessionmaker | Callable[[], Session], send: Sender, today: date | None = None) -> dict:
+def run(factory: sessionmaker | Callable[[], Session], send: Sender, today: date | None = None,
+        local_dir: str | None = None) -> dict:
     """Send today's digest to everyone opted in who has not had one today. A failure for one
     person is counted and logged, and that person is retried on the next run."""
     today = today or date.today()
@@ -66,7 +80,7 @@ def run(factory: sessionmaker | Callable[[], Session], send: Sender, today: date
             (User.digest_sent_on.is_(None)) | (User.digest_sent_on < today))).all()
     for uid, number in people:
         with factory() as s:
-            lines = lines_for(s, uid)
+            lines = lines_for(s, uid, local_dir)
             if not lines:
                 continue
             try:

@@ -200,3 +200,13 @@ def test_smtp_sender_attaches_the_html_alternative():
     msg = calls["msg"]
     assert msg.get_body(("plain",)).get_content().strip() == "plain body"
     assert "rich body" in msg.get_body(("html",)).get_content()
+
+
+def test_alerts_appear_in_text_and_html_and_are_escaped():
+    row = E.Row("Alpha", "accumulate", None, "unchanged", alerts=["Alpha: up 90% in a year <b>x</b>"])
+    subject, text = E.compose("morning", [row])
+    assert "Worth a look" in text and "up 90% in a year" in text
+    html = E.compose_html("morning", [row])
+    assert "Worth a look" in html and "&lt;b&gt;x&lt;/b&gt;" in html
+    _, quiet = E.compose("morning", [E.Row("Beta", "hold", None, "unchanged")])
+    assert "Worth a look" not in quiet

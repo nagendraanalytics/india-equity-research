@@ -690,6 +690,13 @@ class PlanSector(BaseModel):
     note: str
 
 
+class PlanWeek(BaseModel):
+    isin: str
+    name: str
+    status: str
+    text: str
+
+
 class PlanOut(BaseModel):
     label: str
     amount: float
@@ -701,6 +708,7 @@ class PlanOut(BaseModel):
     sectors: list[PlanSector]
     notes: list[str]
     filters: list[str]
+    week: list[PlanWeek] = []
 
 
 class CandleOut(BaseModel):

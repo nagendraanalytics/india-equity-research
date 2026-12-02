@@ -505,13 +505,15 @@ def main(argv: list[str] | None = None, *, session_factory: Callable[[], Session
         send = digest.sender_from_env()
         if send is None:
             sys.exit("WhatsApp is not configured (set IER_WHATSAPP_TOKEN and IER_WHATSAPP_PHONE_ID); nothing sent")
-        print("digest:", digest.run(factory, send))
+        from ier.tools import exchange_filings
+        print("digest:", digest.run(factory, send, local_dir=exchange_filings.load_config().get("local_dir") or None))
     elif args.command == "send-email-digest":
         from ier import email_digest
         send = email_digest.sender_from_env()
         if send is None:
             sys.exit("Email is not configured (set IER_SMTP_USER and IER_SMTP_PASSWORD); nothing sent")
-        print("email digest:", email_digest.run(factory, send, args.slot))
+        from ier.tools import exchange_filings
+        print("email digest:", email_digest.run(factory, send, args.slot, local_dir=exchange_filings.load_config().get("local_dir") or None))
     elif args.command == "seed":
         from ier.runtime.events import seed_agents
         with factory() as s:

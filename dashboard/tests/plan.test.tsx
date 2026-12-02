@@ -22,9 +22,23 @@ const PLAN: PlanResponse = {
     { sector: "FMCG", candidates: 0, picked: 0, note: "No company here passes the filters right now." },
   ],
   notes: [], filters: ["Rating is accumulate with high or medium confidence"],
+  week: [
+    { isin: "INE1", name: "Alpha Ltd", status: "ready", text: "Company score and price trend both look fine this week." },
+    { isin: "INE2", name: "Gland Pharma", status: "in_parts", text: "The price has run up. Consider adding in parts." },
+  ],
 };
 
 describe("plan page", () => {
+  it("shows a this-week timing line for each pick, in plain words", async () => {
+    installFetch({ "GET /plan": PLAN });
+    const { container } = render(<PlanView />);
+    const rows = await screen.findAllByTestId("week-row");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent(/Alpha Ltd.*ready/i);
+    expect(rows[1]).toHaveTextContent(/Gland Pharma.*in parts/i);
+    expect(tradingWords(container.textContent ?? "")).toEqual([]);
+  });
+
   it("asks for the plan with the chosen amount and shows picks, cash and sector notes", async () => {
     const { log } = installFetch({ "GET /plan": PLAN });
     render(<PlanView />);
