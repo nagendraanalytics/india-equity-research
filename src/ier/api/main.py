@@ -941,7 +941,7 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
                 "caption": f"Closing price, last {k} trading days", "as_of": bars[-1].day.isoformat()}
 
     @app.get("/plan", response_model=S.PlanOut)
-    def plan(amount: float = Query(50000, ge=5000, le=100000000), per_sector: int = Query(2, ge=1, le=5),
+    def plan(amount: float = Query(50000, ge=5000, le=100000000), per_sector: int = Query(2, ge=1, le=10),
              cash_pct: float = Query(10, ge=0, le=50), s: Session = Depends(db)):
         """A starting shortlist and split for a sum of money, from the stored research views only."""
         from ier.plan import build_plan

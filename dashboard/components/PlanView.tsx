@@ -23,7 +23,7 @@ export function PlanView() {
       <form className="sb-card pl-form" onSubmit={(e) => { e.preventDefault(); setApplied({ amount, per: perSector }); }}>
         <label>Amount (₹)<input type="number" inputMode="numeric" min={5000} step={1000} value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
         <label>Companies per sector<select value={perSector} onChange={(e) => setPerSector(e.target.value)}>
-          {[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
+          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
         <button type="submit">Update plan</button>
       </form>
       {res.state === "loading" ? <Loading what="your plan" /> : null}

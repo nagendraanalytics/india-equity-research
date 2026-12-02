@@ -54,6 +54,13 @@ def test_plan_leaves_out_heavily_pledged_company(make_app, factory, tmp_path):
     assert {p["isin"] for p in body["picks"]} == {w["isin_a"]}
 
 
+def test_plan_allows_up_to_ten_companies_per_sector_and_no_more(make_app, factory, tmp_path):
+    _setup(factory, tmp_path)
+    with TestClient(make_app(config={"local_dir": str(tmp_path)})) as c:
+        assert c.get("/plan", params={"amount": 50000, "per_sector": 10}).status_code == 200
+        assert c.get("/plan", params={"amount": 50000, "per_sector": 11}).status_code == 422
+
+
 def test_plan_validates_input_and_avoids_order_language(make_app, factory, tmp_path):
     _setup(factory, tmp_path)
     with TestClient(make_app(config={"local_dir": str(tmp_path)})) as c:
