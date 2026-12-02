@@ -102,10 +102,10 @@ def test_missing_fact_lowers_confidence_not_score_to_zero(session):
 
 def test_rules_version_recorded(session, tmp_path):
     inst = make_instrument(session)
-    assert evaluate(inst.id, IT_RULES, session).rules_version == "it-2026.11.4"
+    assert evaluate(inst.id, IT_RULES, session).rules_version == "it-2026.11.5"
     # the version comes from the file being evaluated, not a constant
     other = tmp_path / "v.yaml"
-    other.write_text(IT_RULES.read_text().replace("it-2026.11.4", "custom-9"))
+    other.write_text(IT_RULES.read_text().replace("it-2026.11.5", "custom-9"))
     assert evaluate(inst.id, other, session).rules_version == "custom-9"
 
 
@@ -425,3 +425,43 @@ def test_a_stored_pe_ratio_fact_wins_over_the_worked_out_one(session, tmp_path):
     add_facts(session, inst, {"pe_ratio": 50.0})
     d = next(x for x in evaluate(inst.id, write_rules(tmp_path, PE_RULE), session).details if x["metric"] == "pe_ratio")
     assert d["value"] == 50.0
+
+
+# --- profit growth: latest quarter's net profit against the same quarter a year earlier ----
+
+PG_RULE = """version: v1
+rules:
+  - {metric: profit_growth, comparison: higher_better, benchmark: 10.0, weight: 1.0, horizon: long, sub_score: growth}
+"""
+
+
+def _profit(session, inst, pairs):
+    src = Source(url="http://example.test/np", type="api", tier=2)
+    session.add(src)
+    session.flush()
+    for end, v in pairs:
+        session.add(Fact(instrument_id=inst.id, source_id=src.id, metric="net_profit", value=v,
+                         period=f"Q {end}", period_end=end))
+    session.flush()
+
+
+def _pg(session, tmp_path, pairs):
+    inst = make_instrument(session)
+    _profit(session, inst, pairs)
+    res = evaluate(inst.id, write_rules(tmp_path, PG_RULE), session)
+    return res, next((x for x in res.details if x["metric"] == "profit_growth"), None)
+
+
+def test_profit_growth_is_latest_quarter_against_the_same_quarter_a_year_before(session, tmp_path):
+    res, d = _pg(session, tmp_path, [(date(2026, 9, 30), 120.0), (date(2026, 6, 30), 100.0), (date(2025, 9, 30), 100.0)])
+    assert d["value"] == pytest.approx(20.0) and d["score"] == pytest.approx(100.0)
+
+
+@pytest.mark.parametrize("pairs", [
+    [(date(2026, 9, 30), 120.0)],                                          # nothing to compare with
+    [(date(2026, 9, 30), 120.0), (date(2025, 9, 30), -10.0)],              # loss a year ago: growth means nothing
+    [(date(2026, 9, 30), 120.0), (date(2025, 6, 30), 100.0)],              # not the same quarter
+])
+def test_profit_growth_is_missing_when_it_cannot_be_worked_out(session, tmp_path, pairs):
+    res, d = _pg(session, tmp_path, pairs)
+    assert d is None and "profit_growth" in res.missing

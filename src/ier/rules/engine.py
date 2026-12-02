@@ -140,6 +140,28 @@ def _pe_ratio(session: Session, instrument_id: int) -> float | None:
     return price / ttm
 
 
+def _profit_growth(session: Session, instrument_id: int) -> float | None:
+    """Percent change of the latest quarter's net profit on the same quarter a year earlier; None unless
+    both exist and the earlier one is positive (growth from a loss has no meaning)."""
+    rows = session.execute(
+        select(Fact.value, Fact.period_end, Fact.created_at, Fact.id)
+        .join(Source, Source.id == Fact.source_id)
+        .where(Fact.instrument_id == instrument_id, Fact.metric == "net_profit", Fact.period_end.is_not(None),
+               Source.tier.is_not(None), Source.tier <= MAX_TIER, Fact.conflict.is_(False))
+    ).all()
+    by_end: dict = {}
+    for r in sorted(rows, key=lambda r: (r.created_at, r.id)):
+        if r.value is not None and math.isfinite(r.value):
+            by_end[r.period_end] = r.value
+    if not by_end:
+        return None
+    last = max(by_end)
+    prior = [e for e in by_end if 350 <= (last - e).days <= 380]
+    if not prior or by_end[prior[0]] <= 0:
+        return None
+    return (by_end[last] / by_end[prior[0]] - 1) * 100
+
+
 def score_value(value: float, benchmark: float, comparison: str, scale: float = 1.0) -> float:
     """Map a value to 0-100 against a benchmark (higher score is always better).
 
@@ -198,6 +220,8 @@ def evaluate(
         v = _latest(session, instrument_id, metric, undated)
         if v is None and metric == "pe_ratio":
             v = _pe_ratio(session, instrument_id)
+        elif v is None and metric == "profit_growth":
+            v = _profit_growth(session, instrument_id)
         return _context_value(context, metric) if v is None else v
 
     by_horizon: dict[str, list[tuple[float, float]]] = {h: [] for h in HORIZONS}

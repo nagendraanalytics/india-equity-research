@@ -1,4 +1,4 @@
-version: energy-2026.11.2
+version: energy-2026.11.3
 # Energy (oil, gas, consumable fuels).
 # Benchmarks are PLACEHOLDER, uncalibrated industry guesses; none of this has been backtested.
 # Metrics with no data score None and lower confidence rather than guessing.
@@ -66,6 +66,19 @@ rules:
     weight: 0.5      # PLACEHOLDER: valuation counts, but less than the business-quality inputs
     horizon: long
     sub_score: valuation
+  - metric: profit_growth           # percent, latest quarter's net profit on the same quarter a year earlier
+    scale: 2.0       # wider range: profit swings more than sales (PLACEHOLDER, uncalibrated)
+    comparison: higher_better
+    benchmark: 10.0  # PLACEHOLDER, uncalibrated
+    weight: 1.0
+    horizon: long
+    sub_score: growth
+  - metric: roce                    # percent, return on capital employed (as reported)
+    comparison: higher_better
+    benchmark: 15.0  # PLACEHOLDER, uncalibrated
+    weight: 0.5
+    horizon: long
+    sub_score: quality
 red_flags:
   - metric: promoter_pledging
     operator: gt

@@ -1,4 +1,4 @@
-version: financials-2026.11.2
+version: financials-2026.11.3
 # Financial Services (banks, NBFCs, insurers in one set: metrics a company type does not report score None and lower confidence, never a guess). No debt/equity: leverage is the business here.
 # Benchmarks are PLACEHOLDER, uncalibrated industry guesses; none of this has been backtested.
 # Metrics with no data score None and lower confidence rather than guessing.
@@ -72,6 +72,13 @@ rules:
     weight: 0.5      # PLACEHOLDER: valuation counts, but less than the business-quality inputs
     horizon: long
     sub_score: valuation
+  - metric: profit_growth           # percent, latest quarter's net profit on the same quarter a year earlier
+    scale: 2.0       # wider range: profit swings more than sales (PLACEHOLDER, uncalibrated)
+    comparison: higher_better
+    benchmark: 10.0  # PLACEHOLDER, uncalibrated
+    weight: 1.0
+    horizon: long
+    sub_score: growth
 red_flags:
   - metric: gross_npa
     operator: gt

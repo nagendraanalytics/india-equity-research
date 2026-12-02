@@ -1,4 +1,4 @@
-version: it-2026.11.4
+version: it-2026.11.5
 # Benchmarks below are PLACEHOLDER, uncalibrated industry medians.
 # Valuation (pe_ratio) is worked out from the last close and EPS. sector_tailwind is scored
 # from a sector_tailwind Fact if one exists, else from the sector agent's tailwind_input
@@ -61,6 +61,19 @@ rules:
     weight: 0.5      # PLACEHOLDER: valuation counts, but less than the business-quality inputs
     horizon: long
     sub_score: valuation
+  - metric: profit_growth           # percent, latest quarter's net profit on the same quarter a year earlier
+    scale: 2.0       # wider range: profit swings more than sales (PLACEHOLDER, uncalibrated)
+    comparison: higher_better
+    benchmark: 10.0  # PLACEHOLDER, uncalibrated
+    weight: 1.0
+    horizon: long
+    sub_score: growth
+  - metric: roce                    # percent, return on capital employed (as reported)
+    comparison: higher_better
+    benchmark: 15.0  # PLACEHOLDER, uncalibrated
+    weight: 0.5
+    horizon: long
+    sub_score: quality
 red_flags:
   - metric: promoter_pledging
     operator: gt
