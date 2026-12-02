@@ -102,3 +102,38 @@ def test_default_scoring_uses_the_real_algorithms_without_error():
 def test_report_says_when_there_is_too_little_history_to_conclude():
     few = bt.HorizonResult(horizon_days=21, dates=2, observations=24, buckets=[], spread=1.0, ic=0.1, hit_rate=1.0)
     assert "too few" in bt.format_report({21: few}).lower()
+
+
+# --- one algorithm at a time ---------------------------------------------------------------
+
+def stub_results(bars, isin, index_bars):
+    """Two pretend algorithms read from the same pass: one follows momentum, one points the wrong way."""
+    m = momentum20(bars, isin, index_bars)
+    return {"good": m, "wrong": None if m is None else -m, "silent": None}
+
+
+def test_each_algorithm_gets_its_own_result_from_one_shared_pass():
+    calls = []
+
+    def counted(bars, isin, index_bars):
+        calls.append((isin, bars[-1].day))
+        return stub_results(bars, isin, index_bars)
+
+    res = bt.per_algorithm(universe(RATES), horizons=(21,), step=21, n_buckets=4, min_bars=25, min_names=8, results_fn=counted)
+    assert set(res) == {"good", "wrong", "silent"}
+    assert res["good"][21].ic == pytest.approx(1.0) and res["good"][21].hit_rate == 1.0
+    assert res["wrong"][21].ic == pytest.approx(-1.0) and res["wrong"][21].spread < 0
+    assert res["silent"][21].dates == 0                                  # never scored: reported as empty, not invented
+    assert len(calls) == len(set(calls))                                 # each company-date was computed once, not once per algorithm
+
+
+def test_verdicts_are_rough_and_say_so():
+    res = bt.per_algorithm(universe(RATES), horizons=(21, 63), step=21, n_buckets=4, min_bars=25, min_names=8, results_fn=stub_results)
+    assert bt.verdict(res["good"][21]) == "points the right way"
+    assert bt.verdict(res["wrong"][21]) == "points the wrong way"
+    assert bt.verdict(res["silent"][21]) == "no scores"
+    assert bt.verdict(bt.HorizonResult(21, 3, 60, [], 1.0, 0.5, 1.0)) == "too few dates"
+    assert bt.verdict(bt.HorizonResult(21, 20, 600, [], 0.1, 0.01, 0.55)) == "no clear edge"
+    text = bt.format_each(res, {"good": ("Good algo", "trend"), "wrong": ("Wrong algo", "trend"), "silent": ("Silent", "volume")}, step=21)
+    assert "Good algo" in text and "points the right way" in text and "by chance" in text
+    assert text.index("Good algo") < text.index("Wrong algo")            # best first

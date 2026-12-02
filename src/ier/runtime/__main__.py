@@ -339,6 +339,7 @@ def _parser() -> argparse.ArgumentParser:
     bk.add_argument("--step", type=int, default=21, help="trading days between scoring dates (default: 21)")
     bk.add_argument("--buckets", type=int, default=5, help="equal score groups (default: 5)")
     bk.add_argument("--min-bars", type=int, default=200, help="price history a company needs before its first scoring date (default: 200)")
+    bk.add_argument("--each", action="store_true", help="test every algorithm on its own instead of the combined score")
     bk.add_argument("--min-names", type=int, default=20, help="skip dates with fewer scored companies (default: 20)")
     sub.add_parser("send-digest", help="WhatsApp each opted-in person what changed on their watchlist (once a day)")
     se = sub.add_parser("send-email-digest", help="email each opted-in person their watchlist summary (morning or evening)")
@@ -488,6 +489,12 @@ def main(argv: list[str] | None = None, *, session_factory: Callable[[], Session
         depth = sorted(len(v) for v in bars.values())
         print(f"{len(bars)} companies with prices; history {depth[0]} to {depth[-1]} trading days "
               f"(median {depth[len(depth) // 2]}); testing the {args.which}-term score")
+        if args.each:
+            from ier.algos.registry import all_algorithms
+            each = bt.per_algorithm(bars, horizons=horizons, step=args.step, n_buckets=args.buckets,
+                                    min_bars=args.min_bars, min_names=args.min_names, index_bars=index)
+            print(bt.format_each(each, {a.id: (a.name, a.family) for a in all_algorithms()}, step=args.step))
+            return 0
         res = bt.backtest(bars, horizons=horizons, step=args.step, n_buckets=args.buckets,
                           min_bars=args.min_bars, min_names=args.min_names, which=args.which, index_bars=index)
         print(bt.format_report(res, step=args.step))

@@ -170,6 +170,76 @@ def backtest(bars_by_isin: dict[str, list[Bar]], *, horizons: tuple[int, ...] = 
     return out
 
 
+def default_results_fn(cfg: dict | None = None) -> Callable[[list[Bar], str, "list[Bar] | None"], dict[str, float | None]]:
+    """Every algorithm's own score for one company at one date, from a single pass of the library."""
+    from ier.algos.config import load_algo_config
+    from ier.algos.runner import run_algorithms
+    config = cfg or load_algo_config()
+
+    def results(bars: list[Bar], isin: str, index_bars: list[Bar] | None) -> dict[str, float | None]:
+        return {k: r.score for k, r in run_algorithms(bars, isin, config, index_bars=index_bars, today=bars[-1].day).items()}
+    return results
+
+
+def per_algorithm(bars_by_isin: dict[str, list[Bar]], *, horizons: tuple[int, ...] = (21, 63), step: int = 21,
+                  n_buckets: int = 5, min_bars: int = 200, min_names: int = 20, results_fn=None,
+                  index_bars: dict[str, list[Bar]] | None = None) -> dict[str, dict[int, HorizonResult]]:
+    """The same test, one algorithm at a time. Each company-date is computed once and shared by every algorithm."""
+    fn = results_fn or default_results_fn()
+    memo: dict[tuple[str, date], dict[str, float | None]] = {}
+
+    def results(bars: list[Bar], isin: str, idx: list[Bar] | None) -> dict[str, float | None]:
+        key = (isin, bars[-1].day)
+        if key not in memo:
+            memo[key] = fn(bars, isin, idx)
+        return memo[key]
+
+    if not bars_by_isin:
+        return {}
+    longest = max(bars_by_isin.items(), key=lambda kv: len(kv[1]))
+    ids = list(results(longest[1], longest[0], (index_bars or {}).get(longest[0])))
+    out: dict[str, dict[int, HorizonResult]] = {}
+    for algo_id in ids:
+        out[algo_id] = backtest(bars_by_isin, horizons=horizons, step=step, n_buckets=n_buckets, min_bars=min_bars,
+                                min_names=min_names, index_bars=index_bars,
+                                score_fn=lambda b, i, x, a=algo_id: results(b, i, x).get(a))
+    return out
+
+
+def verdict(r: HorizonResult) -> str:
+    """A rough label, not a statistical test: needs enough dates, a correlation clear of zero and a steady hit rate."""
+    if r.dates == 0:
+        return "no scores"
+    if r.dates < MIN_PERIODS or r.ic is None or r.hit_rate is None:
+        return "too few dates"
+    if r.ic >= 0.03 and r.hit_rate >= 0.6:
+        return "points the right way"
+    if r.ic <= -0.03 and r.hit_rate <= 0.4:
+        return "points the wrong way"
+    return "no clear edge"
+
+
+def format_each(results: dict[str, dict[int, HorizonResult]], meta: dict[str, tuple[str, str]], *, step: int = 21) -> str:
+    """One line per algorithm and horizon, best first by the shortest horizon's rank correlation."""
+    first = min((h for r in results.values() for h in r), default=None)
+    order = sorted(results, key=lambda a: -(results[a][first].ic if first in results[a] and results[a][first].ic is not None else -9))
+    lines = ["Each algorithm on its own: spread = top bucket minus bottom bucket (points), IC = rank correlation of score with later return, hit = share of dates the top bucket beat the bottom.", ""]
+    for a in order:
+        name, family = meta.get(a, (a, ""))
+        lines.append(f"{name} ({family})" if family else name)
+        for h, r in sorted(results[a].items()):
+            if r.dates == 0:
+                lines.append(f"  {h}d: no scores")
+                continue
+            lines.append(f"  {h}d: spread {r.spread:+.2f}, IC " + (f"{r.ic:+.2f}" if r.ic is not None else "n/a")
+                         + f", hit {r.hit_rate * 100:.0f}% of {r.dates} dates: {verdict(r)}")
+    lines += ["", "Read this with care. With this many algorithms some will look good by chance alone, so a label here is a reason to look closer, not proof."]
+    if any(h > step for r in results.values() for h in r):
+        lines.append(f"Windows longer than {step} days overlap, which makes the longer-horizon evidence weaker than the counts suggest.")
+    lines.append("Price-based scores only, today's 150 companies (survivorship bias), one market period.")
+    return "\n".join(lines)
+
+
 def format_report(results: dict[int, HorizonResult], *, step: int = 21) -> str:
     lines: list[str] = []
     for h, r in sorted(results.items()):
