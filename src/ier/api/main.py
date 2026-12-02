@@ -841,6 +841,7 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
                     .order_by(Fact.period_end.asc().nulls_first(), Fact.id)):
                 pledge[iid] = float(val)           # the latest period wins
         local_dir = cfg.get("local_dir", load_filings_config().get("local_dir"))
+        comps = latest_composites(s, load_algo_config())
         cands = []
         for r in rows:
             i = r[0]
@@ -853,7 +854,8 @@ def create_app(session_factory: Callable[[], Session] | None = None, *, poll_int
             cands.append({"isin": i.isin, "name": i.name, "sector": i.macro_sector, "price": i.last_close,
                           "rating": r.rating, "confidence": r.confidence, "long_score": r.long_term_score,
                           "red_flags": list(r.red_flags or []), "pledging": pledge.get(i.id),
-                          "return_1y": ret, "near_high": near, "stale": fresh(r.run_date)["stale"],
+                          "return_1y": ret, "near_high": near,
+                          "price_long": getattr(comps.get(i.id), "long", None), "stale": fresh(r.run_date)["stale"],
                           "reasons": list(r.reasons or [])})
         sectors = sorted({c["sector"] for c in cands})
         return build_plan(cands, amount, per_sector=per_sector, cash_pct=cash_pct, sectors=sectors)

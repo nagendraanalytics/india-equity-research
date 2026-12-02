@@ -71,3 +71,21 @@ def test_no_candidates_gives_empty_plan_with_reason():
 def test_label_and_no_order_language():
     p = build_plan([c("A")], 50000)
     assert "not an order" in p["label"].lower() or "not investment advice" in p["label"].lower()
+
+
+def test_price_trend_breaks_a_close_call_between_company_scores():
+    cands = [c("A1", "IT", 80, price_long=30.0), c("A2", "IT", 78, price_long=85.0), c("A3", "IT", 60)]
+    p = build_plan(cands, 50000, per_sector=1)
+    assert set(picks(p)) == {"A2"}                       # 0.7*78+0.3*85 beats 0.7*80+0.3*30
+
+
+def test_company_without_price_trend_ranks_on_its_own_score():
+    cands = [c("A1", "IT", 80), c("A2", "IT", 70, price_long=100.0)]
+    assert set(picks(build_plan(cands, 50000, per_sector=1))) == {"A1"}
+
+
+def test_weak_price_trend_adds_a_caution():
+    p = build_plan([c("A1", "IT", 90, price_long=25.0)], 50000)
+    assert any("price trend" in x.lower() for x in picks(p)["A1"]["cautions"])
+    q = build_plan([c("A1", "IT", 90, price_long=70.0)], 50000)
+    assert not any("price trend" in x.lower() for x in picks(q)["A1"]["cautions"])

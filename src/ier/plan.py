@@ -12,12 +12,19 @@ MAX_PLEDGING = 5.0        # percent of promoter holding pledged; above this a co
 RAN_UP_PCT = 50.0         # one-year gain at or above this, near the 52-week high, is a caution
 RAN_UP_WEIGHT = 0.5       # such a company gets half the normal share of the money
 OK_CONFIDENCE = ("high", "medium")
+PRICE_BLEND = 0.3         # share of the ranking taken by the price-trend score, when there is one
+WEAK_TREND = 40.0         # a price-trend score below this is shown as a caution
 
 
 def _clean(c: dict) -> bool:
     return (c.get("rating") == "accumulate" and c.get("confidence") in OK_CONFIDENCE and not c.get("red_flags")
             and not c.get("stale") and c.get("price") and c["price"] > 0 and c.get("long_score") is not None
             and (c.get("pledging") is None or c["pledging"] <= MAX_PLEDGING))
+
+
+def _rank_score(c: dict) -> float:
+    p = c.get("price_long")
+    return c["long_score"] if p is None else (1 - PRICE_BLEND) * c["long_score"] + PRICE_BLEND * p
 
 
 def _ran_up(c: dict) -> bool:
@@ -32,6 +39,8 @@ def _cautions(c: dict) -> list[str]:
     if _ran_up(c):
         out.append(f"The price has already risen {round(c['return_1y'])}% in a year and sits near its 52-week high, "
                    "so it gets a smaller share; consider adding in parts.")
+    if c.get("price_long") is not None and c["price_long"] < WEAK_TREND:
+        out.append("The recent price trend is weak, even though the company scores well.")
     if c.get("confidence") == "medium":
         out.append("Medium confidence: some data is missing or older.")
     return out
@@ -50,7 +59,7 @@ def build_plan(cands: list[dict], amount: float, per_sector: int = 2, cash_pct: 
     chosen: list[dict] = []
     sector_rows = []
     for sec in names:
-        pool = sorted(by_sector.get(sec, []), key=lambda c: (_ran_up(c), -c["long_score"], c["isin"]))
+        pool = sorted(by_sector.get(sec, []), key=lambda c: (_ran_up(c), -_rank_score(c), c["isin"]))
         take = pool[:per_sector]
         chosen.extend(take)
         note = ""
@@ -92,4 +101,5 @@ def build_plan(cands: list[dict], amount: float, per_sector: int = 2, cash_pct: 
             "sectors": sector_rows, "notes": notes,
             "filters": [f"Rating is accumulate with {' or '.join(OK_CONFIDENCE)} confidence",
                         "No red flags and data not stale", f"Promoter pledging at most {MAX_PLEDGING:g}% (or unknown, flagged)",
+                        f"Ranked by company score ({round((1 - PRICE_BLEND) * 100)}%) and price-trend score ({round(PRICE_BLEND * 100)}%)",
                         f"Prices up {RAN_UP_PCT:g}% or more in a year near a 52-week high get half a share"]}
