@@ -164,6 +164,32 @@ describe("price read on the company page", () => {
   });
 });
 
+describe("the case for the view", () => {
+  const hist = { isin: "INE000A01011", label: "x", items: [
+    { run_date: "2026-11-16", long_term_score: 55, short_term_score: 40, confidence: "high", rating: "hold" },
+    { run_date: "2026-11-23", long_term_score: 62, short_term_score: 48, confidence: "high", rating: "accumulate" }] };
+
+  it("sums up the view, charts what lifts and drags the score, and charts the score over time", async () => {
+    installFetch({ ...routes(), "GET /stocks/INE000A01011/drivers": DRIVERS, "GET /stocks/INE000A01011/price-read": READ,
+                   "GET /stocks/INE000A01011/history": hist });
+    render(<StockView isin="INE000A01011" />);
+    const box = await screen.findByTestId("case");
+    expect(await within(box).findByTestId("case-summary")).toHaveTextContent(/our view is "accumulate".*What supports it: Operating margin 28/s);
+    expect(within(box).getByTestId("case-summary")).toHaveTextContent(/What counts against it: Debt equity 0\.4/);
+    expect(within(box).getByTestId("case-summary")).toHaveTextContent(/steady uptrend/);
+    expect(within(box).getByRole("img", { name: /what lifts and what drags the score/i })).toBeInTheDocument();
+    expect(within(box).getByRole("img", { name: /score over time/i })).toBeInTheDocument();
+    expect(box).toHaveTextContent(/not a guarantee/i);
+  });
+
+  it("still shows the summary when the drivers cannot be loaded", async () => {
+    installFetch(routes());
+    render(<StockView isin="INE000A01011" />);
+    expect(await screen.findByTestId("case-summary")).toHaveTextContent(/our view is/i);
+    expect(screen.queryByRole("img", { name: /what lifts and what drags/i })).not.toBeInTheDocument();
+  });
+});
+
 const INVAL = {
   isin: "INE000A01011", label: "x",
   price: { as_of: "2026-11-30", close: 1520.5, levels: [], status: "above", note: "The short-term view weakens if the price closes below the 50-day average (1,480.00), 2.7% under the last close.",
