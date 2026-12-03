@@ -510,3 +510,6 @@ a.wl-follow { text-decoration:none; display:inline-block; }
 .fc-ranges li { display:grid; grid-template-columns:70px 1fr 1fr; gap:8px; font-variant-numeric:tabular-nums; font-size:13px; }
 @media (max-width:520px) { .fc-scores { grid-template-columns:52px 1fr; } .fc-short { grid-column:1 / -1; } .fc-ranges li { grid-template-columns:60px 1fr; } .fc-ranges li .muted { grid-column:2; } }
 @media (prefers-reduced-motion:reduce) { .fc-card { transition:none; } }
+
+.chk-pass { color:#1f9d6b; margin-left:8px; }
+.chk-caution { color:#c77d0a; margin-left:8px; }

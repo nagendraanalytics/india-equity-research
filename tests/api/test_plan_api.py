@@ -96,3 +96,13 @@ def test_candles_returns_the_last_days_of_open_high_low_close(make_app, factory,
     assert none["status"] == "no_data" and none["candles"] == []
     text = str({k: v for k, v in body.items() if k != "label"}).lower()
     assert not any(bad in text for bad in FORBIDDEN)
+
+
+def test_plan_includes_a_health_check_with_plain_items(make_app, factory, tmp_path):
+    _setup(factory, tmp_path)
+    r = TestClient(make_app()).get("/plan", params={"amount": 100000})
+    assert r.status_code == 200
+    chk = r.json()["check"]
+    assert chk["status"] in ("pass", "caution")
+    assert {i["id"] for i in chk["items"]} >= {"has_picks"}
+    assert all(set(i) == {"id", "ok", "text"} for i in chk["items"])

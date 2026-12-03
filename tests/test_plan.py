@@ -120,3 +120,43 @@ def test_week_list_says_which_picks_are_ready_which_in_parts_and_which_wait():
     assert all(w["text"] for w in week.values())
     words = " ".join(w["text"].lower() for w in week.values()).split()
     assert "buy" not in words and "sell" not in words
+
+
+def checks(p):
+    return {x["id"]: x for x in p["check"]["items"]}
+
+
+def test_health_check_passes_on_a_balanced_plan():
+    cands = [c("A1", "IT", 90), c("B1", "Pharma", 85), c("C1", "FMCG", 80)]
+    p = build_plan(cands, 90000, per_sector=1)
+    assert p["check"]["status"] == "pass"
+    assert all(x["ok"] for x in p["check"]["items"])
+
+
+def test_health_check_flags_one_sector_taking_most_of_the_money():
+    cands = [c("A1", "IT", 90), c("A2", "IT", 85), c("A3", "IT", 80), c("B1", "Pharma", 70)]
+    p = build_plan(cands, 100000, per_sector=3)
+    assert p["check"]["status"] == "caution"
+    assert not checks(p)["sector_spread"]["ok"]
+    assert "IT" in checks(p)["sector_spread"]["text"]
+
+
+def test_health_check_flags_mostly_medium_confidence_and_run_ups():
+    cands = [c("M1", "IT", 90, confidence="medium"), c("M2", "Pharma", 85, confidence="medium"),
+             c("H1", "FMCG", 80, return_1y=80.0, near_high=True)]
+    p = build_plan(cands, 90000, per_sector=1)
+    assert not checks(p)["evidence"]["ok"]
+    assert checks(p)["run_ups"]["ok"]            # one run-up of three is not more than a third... exactly a third is fine
+
+
+def test_health_check_flags_too_many_run_ups():
+    cands = [c("H1", "IT", 90, return_1y=80.0, near_high=True), c("H2", "Pharma", 85, return_1y=70.0, near_high=True),
+             c("OK", "FMCG", 80)]
+    p = build_plan(cands, 90000, per_sector=1)
+    assert not checks(p)["run_ups"]["ok"]
+
+
+def test_health_check_with_no_picks_is_caution_and_never_blocks():
+    p = build_plan([c("X", rating="hold")], 50000)
+    assert p["check"]["status"] == "caution"
+    assert not any(w in str(p["check"]).lower() for w in ("buy", "sell", "order"))

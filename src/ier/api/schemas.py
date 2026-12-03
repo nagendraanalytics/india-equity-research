@@ -755,6 +755,17 @@ class PlanWeek(BaseModel):
     text: str
 
 
+class PlanCheckItem(BaseModel):
+    id: str
+    ok: bool
+    text: str
+
+
+class PlanCheck(BaseModel):
+    status: str
+    items: list[PlanCheckItem]
+
+
 class PlanOut(BaseModel):
     label: str
     amount: float
@@ -767,6 +778,7 @@ class PlanOut(BaseModel):
     notes: list[str]
     filters: list[str]
     week: list[PlanWeek] = []
+    check: PlanCheck | None = None
 
 
 class CandleOut(BaseModel):

@@ -22,6 +22,10 @@ const PLAN: PlanResponse = {
     { sector: "FMCG", candidates: 0, picked: 0, note: "No company here passes the filters right now." },
   ],
   notes: [], filters: ["Rating is accumulate with high or medium confidence"],
+  check: { status: "caution", items: [
+    { id: "has_picks", ok: true, text: "2 companies in the plan." },
+    { id: "run_ups", ok: false, text: "1 of 2 picks have already run up near their 52-week high." },
+  ] },
   week: [
     { isin: "INE1", name: "Alpha Ltd", status: "ready", text: "Company score and price trend both look fine this week." },
     { isin: "INE2", name: "Gland Pharma", status: "in_parts", text: "The price has run up. Consider adding in parts." },
@@ -29,6 +33,17 @@ const PLAN: PlanResponse = {
 };
 
 describe("plan page", () => {
+  it("shows a plan health check with a pass or caution mark per item", async () => {
+    installFetch({ "GET /plan": PLAN });
+    const { container } = render(<PlanView />);
+    const rows = await screen.findAllByTestId("check-row");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent(/2 companies in the plan/);
+    expect(rows[1]).toHaveTextContent(/caution.*run up/i);
+    expect(screen.getByTestId("check-status")).toHaveTextContent(/caution/i);
+    expect(tradingWords(container.textContent ?? "")).toEqual([]);
+  });
+
   it("shows a this-week timing line for each pick, in plain words", async () => {
     installFetch({ "GET /plan": PLAN });
     const { container } = render(<PlanView />);

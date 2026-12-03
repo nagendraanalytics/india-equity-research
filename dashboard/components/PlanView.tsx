@@ -65,6 +65,19 @@ function PlanBody({ p }: { p: PlanResponse }) {
           </ul>
         </div>
       ) : null}
+      {p.check ? (
+        <div className="sb-card">
+          <h2>Plan health check <b data-testid="check-status" className={p.check.status === "pass" ? "chk-pass" : "chk-caution"}>{p.check.status === "pass" ? "Pass" : "Caution"}</b></h2>
+          <p className="muted">A read of the mix, not a block. You decide what to do with it.</p>
+          <ul className="pl-list">
+            {p.check.items.map((i) => (
+              <li key={i.id} data-testid="check-row">
+                <div className="pl-top"><span>{i.text}</span><b className={i.ok ? "chk-pass" : "chk-caution"}>{i.ok ? "Pass" : "Caution"}</b></div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {p.week && p.week.length > 0 ? (
         <div className="sb-card">
           <h2>This week</h2>

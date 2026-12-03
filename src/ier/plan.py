@@ -56,6 +56,35 @@ def week_status(c: dict) -> tuple[str, str]:
     return "ready", "Company score and price trend both look fine this week. Add on your own schedule."
 
 
+def health_check(picks: list[dict], by_isin: dict[str, dict], invested: float, n_sectors: int) -> dict:
+    """A plain pass / caution read of the finished plan. It only describes the mix; it never blocks anything."""
+    items: list[dict] = []
+    if not picks:
+        items.append({"id": "has_picks", "ok": False, "text": "No company passes the filters, so nothing is placed."})
+        return {"status": "caution", "items": items}
+    items.append({"id": "has_picks", "ok": True, "text": f"{len(picks)} companies in the plan."})
+    held: dict[str, float] = {}
+    for p in picks:
+        held[p["sector"]] = held.get(p["sector"], 0.0) + p["amount"]
+    top, top_amt = max(held.items(), key=lambda kv: kv[1])
+    share = round(top_amt / invested * 100) if invested else 0
+    spread_ok = n_sectors <= 1 or share <= MAX_SECTOR_PCT
+    items.append({"id": "sector_spread", "ok": spread_ok,
+                  "text": (f"No sector takes more than {MAX_SECTOR_PCT:g}% of the money." if spread_ok
+                           else f"{top} takes {share}% of the money, more than {MAX_SECTOR_PCT:g}% in one sector.")})
+    medium = sum(1 for p in picks if p["confidence"] == "medium")
+    ev_ok = medium * 2 <= len(picks)
+    items.append({"id": "evidence", "ok": ev_ok,
+                  "text": ("Most picks rest on high-confidence data." if ev_ok
+                           else f"{medium} of {len(picks)} picks have only medium-confidence data.")})
+    ran = sum(1 for p in picks if _ran_up(by_isin[p["isin"]]))
+    ru_ok = ran * 3 <= len(picks)
+    items.append({"id": "run_ups", "ok": ru_ok,
+                  "text": ("Few picks have already run up near their 52-week high." if ru_ok
+                           else f"{ran} of {len(picks)} picks have already run up near their 52-week high.")})
+    return {"status": "pass" if all(i["ok"] for i in items) else "caution", "items": items}
+
+
 def build_plan(cands: list[dict], amount: float, per_sector: int = 2, cash_pct: float = 10.0,
                sectors: list[str] | None = None) -> dict:
     cash_reserved = round(amount * cash_pct / 100.0, 2)
@@ -125,6 +154,7 @@ def build_plan(cands: list[dict], amount: float, per_sector: int = 2, cash_pct: 
     return {"label": LABEL, "amount": round(amount, 2), "cash_reserved": cash_reserved, "investable": investable,
             "invested": invested, "cash_left": round(amount - invested, 2), "picks": picks,
             "sectors": sector_rows, "notes": notes, "week": week,
+            "check": health_check(picks, by_isin, invested, len(names)),
             "filters": [f"Rating is accumulate with {' or '.join(OK_CONFIDENCE)} confidence",
                         "No red flags and data not stale", f"Promoter pledging at most {MAX_PLEDGING:g}% (or unknown, flagged)",
                         f"Ranked by company score ({round((1 - PRICE_BLEND) * 100)}%) and price-trend score ({round(PRICE_BLEND * 100)}%)",

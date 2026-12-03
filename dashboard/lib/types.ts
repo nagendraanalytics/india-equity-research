@@ -193,6 +193,7 @@ export interface PlanResponse {
   label: string; amount: number; cash_reserved: number; investable: number; invested: number; cash_left: number;
   picks: PlanPick[]; sectors: Array<{ sector: string; candidates: number; picked: number; note: string }>;
   notes: string[]; filters: string[];
+  check?: { status: "pass" | "caution"; items: Array<{ id: string; ok: boolean; text: string }> };
   week?: Array<{ isin: string; name: string; status: "ready" | "in_parts" | "wait"; text: string }>;
 }
 
