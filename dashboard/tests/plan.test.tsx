@@ -39,7 +39,7 @@ describe("plan page", () => {
     const rows = await screen.findAllByTestId("check-row");
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent(/2 companies in the plan/);
-    expect(rows[1]).toHaveTextContent(/caution.*run up/i);
+    expect(rows[1]).toHaveTextContent(/run up.*caution/i);
     expect(screen.getByTestId("check-status")).toHaveTextContent(/caution/i);
     expect(tradingWords(container.textContent ?? "")).toEqual([]);
   });
