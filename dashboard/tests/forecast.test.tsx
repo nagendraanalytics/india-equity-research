@@ -38,7 +38,7 @@ describe("forecast page", () => {
     const cards = await screen.findAllByTestId("forecast-card");
     expect(cards).toHaveLength(3);
     expect(within(cards[0]).getByText("88")).toBeInTheDocument();
-    expect(within(cards[0]).getByRole("img", { name: /typical range for the next 20 trading days/i })).toBeInTheDocument();
+    expect(screen.queryAllByRole("img", { name: /range/i }).filter((e) => e.classList.contains("fc-cone"))).toHaveLength(0);
     expect(within(cards[2]).getByText(/needs more price history/i)).toBeInTheDocument();
     expect(screen.getByTestId("hi-score")).toHaveTextContent(/Alpha Ltd/);
     expect(screen.getByTestId("hi-calm")).toHaveTextContent(/Alpha Ltd/);
@@ -91,5 +91,8 @@ describe("forecast page", () => {
     fireEvent.click(within(first).getByRole("button", { name: /open chart/i }));
     expect(await screen.findByRole("img", { name: /last 60 trading days and the range for each of the next 20/i })).toBeInTheDocument();
     expect(log).toContain("GET /forecast/INE1");
+    expect(document.querySelectorAll(".fc-cone")).toHaveLength(1);
+    fireEvent.click(within(screen.getAllByTestId("forecast-card")[0]).getByRole("button", { name: /close chart/i }));
+    expect(document.querySelectorAll(".fc-cone")).toHaveLength(0);
   });
 });

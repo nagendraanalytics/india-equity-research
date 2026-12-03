@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { apiDelete, apiPut } from "../lib/api";
 import { useApi } from "../lib/useApi";
 import type { ForecastDetailResponse, ForecastItem, ForecastResponse, WatchlistResponse } from "../lib/types";
-import { ConeChart, fanFrom, ScoreRing } from "./ConeChart";
+import { ConeChart, ScoreRing } from "./ConeChart";
 import { ErrorBox, Loading, RatingBadge } from "./ui";
 
 const num = (v: number) => v.toLocaleString("en-IN", { maximumFractionDigits: 2 });
@@ -74,8 +74,6 @@ function Card({ it, follow, open, onOpen }: { it: ForecastItem; follow: React.Re
       </div>
       {ok ? (
         <>
-          <ConeChart history={it.recent} fan={fanFrom(it.recent[it.recent.length - 1], it.daily_move_pct!)}
-            label="Recent price and the typical range for the next 20 trading days" />
           <div className="fc-foot">
             <span><b>{num(it.close!)}</b> now</span>
             {ten ? <span className="fc-range">{num(ten.low_68)} to {num(ten.high_68)} in 10 days</span> : null}
