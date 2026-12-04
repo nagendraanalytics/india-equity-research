@@ -24,6 +24,9 @@ spec:
       labels:
         app: postgres
     spec:
+      securityContext:      # start as the postgres user directly: the gosu step in the image can spin forever
+        runAsUser: 999
+        runAsGroup: 999
       containers:
         - name: postgres
           image: pgvector/pgvector:pg16
